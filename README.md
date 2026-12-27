@@ -8,7 +8,7 @@ The source of [audio.aks.zone](https://audio.aks.zone): a landing page and three
 | [`/practicer`](https://audio.aks.zone/practicer/) | Loops and slows down sections of YouTube videos, and records you playing along |
 | [`/tuner`](https://audio.aks.zone/tuner/) | Guitar and bass tuner |
 
-The landing page also links to [16.aks.zone](https://16.aks.zone), a drum machine that lives in [theak/sequencer](https://github.com/theak/sequencer).
+The landing page also links to [16.aks.zone](https://16.aks.zone), a drum machine, synth sequencer and YouTube sampler that lives in [theak/sequencer](https://github.com/theak/sequencer).
 
 There is no build step and no server. Songs, loops and settings are saved in your browser.
 
