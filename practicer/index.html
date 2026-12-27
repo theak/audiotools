@@ -49,6 +49,7 @@ button.main{background:var(--red);color:var(--on)}
 input[type=range]{width:100%;margin-top:6px;padding:0;border:0;background:none;accent-color:var(--red)}
 kbd{font:inherit;font-size:14px;font-weight:600;border:1px solid var(--line);border-radius:5px;padding:1px 7px}
 #keys{margin-top:22px;color:var(--soft);font-size:14px;display:flex;flex-wrap:wrap;gap:8px 18px}
+.shead{display:flex;gap:6px;align-items:center;margin-bottom:10px}.shead h2{margin:0 auto 0 0}.shead button{font-size:14px;min-height:36px;padding:0 10px}
 #save{display:flex;gap:8px}#save input{flex:1}
 #update{width:100%;margin-top:8px}
 #list h3{font-size:14px;font-weight:600;color:var(--soft);margin:20px 0 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -140,10 +141,11 @@ select{font:inherit;color:inherit;min-height:44px;border-radius:8px;border:1px s
   </div>
 </section>
 <aside>
-  <h2>Saved loops</h2>
+  <div class="shead"><h2>Saved loops</h2><button id="exportBtn">Download</button><button id="importBtn">Import</button><input id="importFile" type="file" accept=".json,application/json" aria-label="Loops file to import" hidden></div>
   <form id="save"><input id="name" aria-label="Loop name" placeholder="Name this loop" autocomplete="off"><button class="main" id="saveBtn">Save</button></form>
   <button id="update" hidden></button>
   <div id="undo" role="status" hidden><span></span><button>Undo</button></div>
+  <p id="fileMsg" class="hint" role="status" hidden></p>
   <div id="list"></div>
 </aside>
 </main>
@@ -681,7 +683,7 @@ function setLoop() { looping = !looping; if (!looping) stopRecording(true); draw
 const byId = id => store.loops.find(l => l.id === id);
 function el(tag, props, ...kids) { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; }
 function list() {
-  const box = $('list'); box.textContent = '';
+  const box = $('list'); box.textContent = ''; $('exportBtn').disabled = !store.loops.length;
   if (!store.loops.length) box.append(el('p', {id: 'empty', textContent: 'Set a start, end and speed, then save it here to come back to it.'}));
   const groups = new Map();
   for (const l of store.loops) groups.set(l.video, [...(groups.get(l.video) || []), l]);
@@ -718,6 +720,47 @@ $('save').onsubmit = e => {
   store.loops.push(l); active = l.id; $('name').value = ''; $('name').blur(); changed(); list();
 };
 $('update').onclick = () => { const l = byId(active); Object.assign(l, {start: cur.start, end: cur.end, pct: cur.pct}); changed(); list(); };
+
+// Moving loops between browsers or sites: Download writes every saved loop to one JSON file, Import adds a file's loops to the list.
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const count = n => `${n} loop${n === 1 ? '' : 's'}`;
+function fileSay(t) { $('fileMsg').textContent = t; $('fileMsg').hidden = !t; }
+$('exportBtn').onclick = () => {
+  const data = JSON.stringify({app: 'youtube-practicer', version: 1, loops: store.loops}, null, 2), d = new Date();
+  const day = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(x => String(x).padStart(2, '0')).join('-');
+  const a = el('a', {href: URL.createObjectURL(new Blob([data], {type: 'application/json'})), download: `youtube-practicer-loops-${day}.json`});
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  fileSay(`Downloaded ${count(store.loops.length)}. Recordings are not included.`);
+};
+// Returns a clean loop, or null if the entry is not usable. Only known fields are kept.
+function readLoop(x) {
+  if (!x || typeof x !== 'object' || !/^[\w-]{11}$/.test(x.video) || !Number.isFinite(x.start) || x.start < 0) return null;
+  const end = x.end ?? null;
+  if (end !== null && !(Number.isFinite(end) && end > x.start)) return null;
+  const text = (v, n) => typeof v === 'string' ? v.trim().slice(0, n) : '';
+  return {video: x.video, start: x.start, end, pct: Number.isFinite(x.pct) ? clamp(Math.round(x.pct), 25, 200) : 100,
+    id: /^[\w-]{1,40}$/.test(x.id) ? String(x.id) : newId(), name: text(x.name, 200) || 'Loop', title: text(x.title, 300)};
+}
+$('importBtn').onclick = () => $('importFile').click();
+$('importFile').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  let rows;
+  try { const d = JSON.parse(await f.text()); rows = Array.isArray(d) ? d : d.loops; } catch {}
+  e.target.value = '';
+  if (!Array.isArray(rows)) return fileSay('That is not a loops file. Choose a .json file made with Download.');
+  if (kv && !kvOk) return fileSay('Your saved loops have not loaded from the server. Reload, then import again.');
+  const same = (a, b) => ['video', 'start', 'end', 'pct', 'name'].every(k => (a[k] ?? null) === (b[k] ?? null));
+  let added = 0, had = 0, bad = 0;
+  for (const x of rows) {
+    const l = readLoop(x);
+    if (!l) { bad++; continue; }
+    if (store.loops.some(o => same(o, l))) { had++; continue; }
+    if (byId(l.id)) l.id = newId();
+    store.loops.push(l); added++;
+  }
+  if (added) { changed(); list(); }
+  fileSay([`Imported ${count(added)}.`, had && `${count(had)} already here.`, bad && `Skipped ${bad} that could not be read.`].filter(Boolean).join(' '));
+};
 
 // Controls
 $('load').onsubmit = e => {
