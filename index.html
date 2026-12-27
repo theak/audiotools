@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Audio tools</title>
+<meta name="claude:search" content="A landing page for four browser audio tools: a 16-step drum machine, a YouTube practice looper, a loop recorder and a guitar and bass tuner. Each has a screenshot, a short description and a link to open it. Full-width bands in each tool's own colour.">
+<meta name="description" content="A drum machine, a YouTube practice looper, a loop recorder and a tuner. All free, all in your browser.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta property="og:title" content="Audio tools by Akshay Kannan">
+<meta property="og:description" content="A drum machine, a YouTube practice looper, a loop recorder and a tuner. All free, all in your browser.">
+<meta property="og:url" content="https://audio.aks.zone/">
+<meta property="og:image" content="https://audio.aks.zone/img/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23e2472f' d='M2 12h5v8H2z'/%3E%3Cpath fill='%23ef8b2c' d='M10 5h5v22h-5z'/%3E%3Cpath fill='%23ffc21a' d='M18 9h5v14h-5z'/%3E%3Cpath fill='%232948d6' d='M26 13h5v6h-5z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap">
+<style>
+/* Each band uses the ground colour of the tool it shows. */
+:root{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:#17150f;font:17px/1.5 Archivo,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+a{color:inherit}
+:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+.in{max-width:1240px;margin:auto;padding-inline:clamp(16px,4vw,48px)}
+header .in{padding-block:clamp(28px,5vw,64px)}
+h1,h2{font-stretch:118%;font-weight:800;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(36px,6vw,64px)}
+header p{font-size:19px;max-width:54ch;margin:16px 0 0}
+.tool{background:var(--bg);color:var(--ink)}
+.tool .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:clamp(24px,4vw,64px);align-items:center;padding-block:clamp(36px,5vw,72px)}
+h2{font-size:clamp(28px,3.4vw,42px)}
+.tool p{margin:14px 0 24px;max-width:46ch}
+.open{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;border-radius:8px;background:var(--ink);color:var(--bg);font-weight:700;text-decoration:none}
+.open:hover{text-decoration:underline;text-underline-offset:4px}
+.shot{display:block}
+.shot img{display:block;width:100%;height:auto}
+#practicer .shot img{border-radius:8px}
+#tuner .shot img{border-radius:16px;max-width:560px;margin:auto}
+#drums{--bg:#19181b;--ink:#ede7da}
+#practicer{--bg:#c62f14;--ink:#fff}
+#looper{--bg:#ffc21a;--ink:#17150f}
+#tuner{--bg:#2948d6;--ink:#fff}
+footer .in{padding-block:32px;display:flex;flex-wrap:wrap;gap:8px 28px}
+footer a{display:inline-flex;align-items:center;min-height:44px}
+@media(max-width:800px){.tool .in{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header><div class="in">
+<h1>Audio tools</h1>
+<p>Four things I built for making beats, learning parts, catching song ideas and staying in tune. They all run in your browser.</p>
+</div></header>
+<main>
+<section class="tool" id="drums"><div class="in">
+<div><h2>Drum machine</h2>
+<p>A 16-step drum machine and synth sequencer. Loop and sample YouTube videos alongside your beat, then share it with a public link.</p>
+<a class="open" href="https://16.aks.zone/">Open 16.aks.zone</a></div>
+<a class="shot" href="https://16.aks.zone/" tabindex="-1" aria-hidden="true"><img src="img/16.webp" width="1600" height="862" alt=""></a>
+</div></section>
+<section class="tool" id="practicer"><div class="in">
+<div><h2>YouTube practicer</h2>
+<p>Loop any section of a YouTube video and slow it down until you have it. Save loops to come back to, and record yourself playing along.</p>
+<a class="open" href="practicer/">Open practicer</a></div>
+<a class="shot" href="practicer/" tabindex="-1" aria-hidden="true"><img src="img/practicer.webp" width="1600" height="1153" alt="" loading="lazy"></a>
+</div></section>
+<section class="tool" id="looper"><div class="in">
+<div><h2>Loop recorder</h2>
+<p>Record a loop, then stack parts on top to work out a song idea. Everything stays in your browser, and you can export the tracks as WAV files.</p>
+<a class="open" href="looper/">Open looper</a></div>
+<a class="shot" href="looper/" tabindex="-1" aria-hidden="true"><img src="img/looper.webp" width="1600" height="781" alt="" loading="lazy"></a>
+</div></section>
+<section class="tool" id="tuner"><div class="in">
+<div><h2>Tuner</h2>
+<p>A simple tuner for guitar and for 4- and 5-string bass, with a chromatic mode for everything else. Uses your microphone or audio interface.</p>
+<a class="open" href="tuner/">Open tuner</a></div>
+<a class="shot" href="tuner/" tabindex="-1" aria-hidden="true"><img src="img/tuner.webp" width="1080" height="940" alt="" loading="lazy"></a>
+</div></section>
+</main>
+<footer><div class="in"><span style="align-self:center">Made by Akshay Kannan</span><a href="https://aks.zone/">aks.zone</a><a href="https://github.com/theak/audiotools">Source on GitHub</a></div></footer>
+</body>
+</html>

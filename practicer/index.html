@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>YouTube practicer</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#c62f14">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#17120f);--ink:light-dark(#1c1512,#f8f1ec);--soft:light-dark(#6b5f59,#b5a79f);--fill:light-dark(#f3eeea,#2a221e);--line:light-dark(#d9cfc9,#463a34);--red:light-dark(#c62f14,#ff7a5c);--on:light-dark(#fff,#1c1512);--loop:#ffd23f}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,"Avenir Next","Segoe UI",system-ui,sans-serif}
+main{max-width:1280px;margin:auto;padding:20px max(16px,2.5vw) 48px;display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px 36px;align-items:start}
+header{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center}
+h1{font-size:24px;margin:0;line-height:1.1}h2{font-size:18px;margin:0 0 10px}
+form{display:flex;gap:8px;flex:1 1 320px}form input{flex:1}
+button,input{font:inherit;color:inherit;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:0 14px}
+button{cursor:pointer;background:var(--fill);border-color:transparent;font-weight:600}
+button:hover{border-color:var(--soft)}button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--red);color:var(--on)}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+#screen{aspect-ratio:16/9;max-height:62vh;width:100%;background:#0d0a09;border-radius:8px;overflow:hidden;display:grid;place-items:center;color:#d9cfc9;text-align:center}
+#screen iframe{width:100%;height:100%;border:0;display:block}
+#msg{margin:12px 0 0;padding:12px 14px;background:var(--loop);color:#1c1512;border-radius:8px}
+#msg code{display:block;margin-top:6px;overflow-wrap:anywhere}
+#track{position:relative;height:56px;margin:18px 22px 4px;background:var(--fill);cursor:pointer;touch-action:none}
+#region{position:absolute;inset:0 auto;background:var(--loop)}
+.off #region{opacity:.4}
+#head{position:absolute;top:-5px;bottom:-5px;width:3px;margin-left:-1px;background:var(--red);pointer-events:none}
+.grip{position:absolute;top:0;bottom:0;width:22px;min-height:0;padding:0;background:var(--ink);cursor:ew-resize;touch-action:none}
+.grip::after{content:"";position:absolute;inset:18px 9px;border-inline:1px solid var(--bg)}
+#a{transform:translateX(-100%);border-radius:8px 0 0 8px}#b{border-radius:0 8px 8px 0}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#clock{font-variant-numeric:tabular-nums;color:var(--soft);margin-left:auto}
+.set{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:20px}
+.set label{display:block;font-weight:600;margin-bottom:6px}
+.step{display:flex;gap:4px}.step input{flex:1;width:100%;text-align:center;font-variant-numeric:tabular-nums;font-size:18px;padding:0 4px}
+.step button{width:44px;padding:0;flex:none;font-size:20px}
+.now{width:100%;margin-top:6px;font-size:15px}
+.now.on{background:var(--loop);color:#1c1512}
+.ico{width:14px;height:14px;vertical-align:-2px;margin-right:7px;fill:currentColor}
+.vol{display:flex;gap:8px;align-items:center;margin-top:16px}.vol input[type=range]{margin:0;flex:1}
+#mute{width:44px;padding:0;flex:none}#mute .ico{width:20px;height:20px;margin:0;vertical-align:middle}
+#volNum{width:3.2em;text-align:right;font-variant-numeric:tabular-nums;color:var(--soft);font-size:15px}
+input[type=range]{width:100%;margin-top:6px;padding:0;border:0;background:none;accent-color:var(--red)}
+kbd{font:inherit;font-size:14px;font-weight:600;border:1px solid var(--line);border-radius:5px;padding:1px 7px}
+#keys{margin-top:22px;color:var(--soft);font-size:14px;display:flex;flex-wrap:wrap;gap:8px 18px}
+#save{display:flex;gap:8px}#save input{flex:1}
+#update{width:100%;margin-top:8px}
+#list h3{font-size:14px;font-weight:600;color:var(--soft);margin:20px 0 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item{display:flex;align-items:center;border-radius:8px;margin-top:4px}
+.item.on{background:var(--loop);color:#1c1512}
+.item button{background:none;font-size:14px;padding:0 7px}
+.item .open{flex:1;text-align:left;padding:8px 10px;font-size:16px;overflow-wrap:anywhere;line-height:1.3}
+.item small{display:block;font-weight:400;font-size:14px;font-variant-numeric:tabular-nums}
+.item input{flex:1;margin:4px;color:var(--ink)}
+#empty{color:var(--soft)}
+#undo{margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+#recorder{margin-top:30px;padding-top:20px;border-top:1px solid var(--line)}
+.rhead{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.rhead h2{margin:0 auto 0 0}
+#recBtn{background:var(--red);color:var(--on);min-width:170px;font-size:17px}
+#recBtn::before{content:"";display:inline-block;width:11px;height:11px;border-radius:50%;background:currentColor;margin-right:9px;vertical-align:0}
+#recBtn.live{background:var(--ink);color:var(--bg);animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.75}}@media(prefers-reduced-motion:reduce){#recBtn.live{animation:none}}
+#vmute[aria-pressed=true]{background:var(--red);color:var(--on)}
+#recMsg{min-height:1.45em;margin:10px 0 0;color:var(--soft)}
+.rset{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-top:16px;align-items:start}
+.rset label{display:block;font-weight:600;font-size:14px;margin-bottom:6px}
+.rset select,.rset input:not([type=range]){width:100%}
+select{font:inherit;color:inherit;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:0 10px;width:100%}
+#meter{height:8px;background:var(--fill);border-radius:4px;overflow:hidden;margin-top:8px}#meter i{display:block;height:100%;background:var(--ink);transform:scaleX(0);transform-origin:left}#meter.hot i{background:var(--red)}
+.hint{color:var(--soft);font-size:14px;margin:8px 0 0}
+#tracks{margin-top:18px;--p:0}
+.trk{display:grid;grid-template-columns:minmax(120px,170px) minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
+.trk.quiet .wv,.trk.other .wv{opacity:.3}
+.tn small{display:block;color:var(--soft);font-size:13px;margin-top:3px}
+.nmr{display:flex;align-items:center;gap:4px}
+.nm{flex:1;min-height:34px;border:0;border-bottom:2px dashed var(--line);border-radius:0;padding:0;font-weight:700;background:none}
+.nm:hover,.nm:focus{border-bottom-style:solid;border-color:var(--ink)}
+.pen{background:none;min-height:34px;width:34px;padding:0;flex:none}.pen svg{width:16px;height:16px;display:block;margin:auto}
+.wv{position:relative}.wv::after{content:"";position:absolute;top:-4px;bottom:-4px;left:calc(var(--p) * 100%);width:2px;background:var(--red);pointer-events:none}
+.wave{display:block;width:100%;height:52px;color:var(--soft)}
+.ms{display:flex;gap:6px}
+.tg{width:44px;padding:0;background:var(--bg);border:2px solid var(--ink);font-weight:700}
+.tg.small{border-color:var(--line);font-size:18px}.tg.sure{width:auto;padding:0 10px;font-size:14px;background:var(--red);border-color:var(--red);color:var(--on)}
+.tg[aria-pressed=true].mute{background:var(--red);border-color:var(--red);color:var(--on)}
+.tg[aria-pressed=true].solo{background:var(--loop);border-color:var(--loop);color:#1c1512}
+.use{grid-column:1/-1;justify-self:start;font-size:14px;min-height:36px}
+.none{color:var(--soft);margin:12px 0 6px}
+.other-loop{display:block;margin-top:6px;font-size:14px;min-height:36px}
+@media(max-width:600px){.trk{grid-template-columns:minmax(0,1fr) auto}.trk .wv{grid-column:1/-1;grid-row:2}}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.set{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>YouTube practicer</h1>
+  <form id="load"><input id="url" aria-label="YouTube link" placeholder="Paste a YouTube link" autocomplete="off"><button class="main">Load video</button></form>
+</header>
+<section>
+  <div id="screen"><div id="player">Paste a YouTube link above to start</div></div>
+  <div id="msg" role="status" hidden></div>
+  <div id="track">
+    <div id="region"></div><div id="head"></div>
+    <button class="grip" id="a" role="slider" aria-label="Loop start"></button>
+    <button class="grip" id="b" role="slider" aria-label="Loop end"></button>
+  </div>
+  <div class="row" style="margin-top:14px">
+    <button class="main" id="play" style="min-width:92px">Play</button>
+    <button id="restart">Restart loop</button>
+    <button id="loop" aria-pressed="true">Loop on</button>
+    <button id="vmute" aria-pressed="false">Mute video</button>
+    <span id="clock">0:00.00</span>
+  </div>
+  <div class="set">
+    <div><label for="start">Start</label><div class="step"><button data-n="start,-.1" aria-label="Start 0.1 seconds earlier">−</button><input id="start" autocomplete="off"><button data-n="start,.1" aria-label="Start 0.1 seconds later">+</button></div><button class="now" id="setA">Set to current time</button><button class="now" id="prevA" aria-label="Preview the first 2 seconds of the loop"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.2v11.6L13.5 8z"/></svg>Preview start</button></div>
+    <div><label for="end">End</label><div class="step"><button data-n="end,-.1" aria-label="End 0.1 seconds earlier">−</button><input id="end" autocomplete="off"><button data-n="end,.1" aria-label="End 0.1 seconds later">+</button></div><button class="now" id="setB">Set to current time</button><button class="now" id="prevB" aria-label="Preview the last 2 seconds of the loop, then the first 2"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.2v11.6L13.5 8z"/></svg>Preview end</button></div>
+    <div><label for="speed">Speed</label><div class="step"><button data-s="-5" aria-label="Slower">−</button><input id="speed" inputmode="decimal" autocomplete="off"><button data-s="5" aria-label="Faster">+</button></div><input type="range" id="slide" min="25" max="200" step="5" aria-label="Speed slider"><div class="vol"><button id="mute" aria-label="Mute" aria-pressed="false"></button><input type="range" id="vol" min="0" max="100" step="1" aria-label="Volume"><span id="volNum"></span></div></div>
+  </div>
+  <div id="keys"><span><kbd>Space</kbd> play / pause</span><span><kbd>Enter</kbd> back to loop start</span><span><kbd>R</kbd> record</span><span><kbd>L</kbd> loop on / off</span><span><kbd>[</kbd> <kbd>]</kbd> set start / end</span><span><kbd>,</kbd> <kbd>.</kbd> preview start / end</span><span><kbd>−</kbd> <kbd>+</kbd> speed</span><span><kbd>M</kbd> mute</span></div>
+  <div id="recorder">
+    <div class="rhead"><h2>Record</h2><button id="recBtn">Record</button></div>
+    <p id="recMsg" role="status">Records along with the loop from its start. Pressed while the loop plays, it starts at the top of the next loop.</p>
+    <div class="rset">
+      <div><label for="dev">Input</label><select id="dev"><option value="">Turn on input to choose</option></select><div id="meter" hidden><i></i></div></div>
+      <div><label for="chan">Record from</label><select id="chan"><option value="0">Input 1, mono</option></select></div>
+      <div><label for="adjust">Timing adjust, ms</label><input id="adjust" type="number" step="1" min="-300" max="300"></div>
+      <div><label aria-hidden="true">&nbsp;</label><button id="inOn" style="width:100%">Turn on input</button></div>
+    </div>
+    <p class="hint">Use headphones so the video is not recorded too. If takes sound late against the video, raise Timing adjust; if early, lower it. Recordings are kept in this browser only.</p>
+    <div class="rhead" style="margin-top:22px"><h2>Tracks</h2><label for="recLevel" class="hint" style="margin:0">Recordings volume</label><input type="range" id="recLevel" min="0" max="150" step="1" style="width:160px;margin:0"></div>
+    <div id="tracks"></div>
+  </div>
+</section>
+<aside>
+  <h2>Saved loops</h2>
+  <form id="save"><input id="name" aria-label="Loop name" placeholder="Name this loop" autocomplete="off"><button class="main" id="saveBtn">Save</button></form>
+  <button id="update" hidden></button>
+  <div id="undo" role="status" hidden><span></span><button>Undo</button></div>
+  <div id="list"></div>
+</aside>
+</main>
+<script>
+(async () => {
+const $ = id => document.getElementById(id);
+const KEY = 'yt-practicer';
+let store = {loops: [], last: null};
+// On the artifact host, loops live on the server, one key per loop, so two open devices don't
+// overwrite each other's list. Anywhere else they stay in this browser.
+const kv = window.artifact?.kv;
+let kvOk = false, synced = new Map(), queue = Promise.resolve();
+if (kv) {
+  try {
+    const late = new Promise((_, no) => setTimeout(no, 8000, new Error('timeout')));
+    const [rows, last] = await Promise.race([Promise.all([kv.list('loop:'), kv.get('last', null)]), late]);
+    store = {loops: rows.map(x => x.value).sort((a, b) => a.id < b.id ? -1 : 1), last};
+    for (const l of store.loops) synced.set('loop:' + l.id, JSON.stringify(l));
+    kvOk = true;
+  } catch {}
+} else {
+  try { store = {...store, ...JSON.parse(localStorage.getItem(KEY))}; } catch {}
+}
+async function sync() {
+  const want = new Map(store.loops.map(l => ['loop:' + l.id, JSON.stringify(l)]));
+  want.set('last', JSON.stringify(store.last));
+  try {
+    for (const [k, v] of want) if (synced.get(k) !== v) { await kv.set(k, JSON.parse(v)); synced.set(k, v); }
+    for (const k of [...synced.keys()]) if (!want.has(k)) { await kv.delete(k); synced.delete(k); }
+  } catch { say('Could not save to the server. Your last change will be saved with the next one.'); }
+}
+const push = () => { clearTimeout(push.t); queue = queue.then(sync); };
+
+// Current settings. end === null means "end of the video". pct is the speed as a whole percentage.
+let cur = {video: null, start: 0, end: null, pct: 100};
+let active = null, looping = true, player = null, ready = false;
+let duration = 0, jump = false, seekAt = 0, seekTarget = 0, renaming = null, removed = null;
+// A running preview: {kind, stopAt, next?: {from, stopAt}}. While set, it owns playback instead of the loop.
+let preview = null;
+const PREVIEW = 2;
+const ICON = {
+  play: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.2v11.6L13.5 8z"/></svg>',
+  stop: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="3.5" width="9" height="9" rx="1.5"/></svg>',
+  vol: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  muted: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'
+};
+// Volume is a per-device preference, so it stays in this browser rather than on the server.
+let vol = {level: 100, muted: false};
+try { vol = {...vol, ...JSON.parse(localStorage.getItem(KEY + ':volume'))}; } catch {}
+function applyVolume() {
+  if (ready) { player.setVolume(vol.level); vol.muted || vol.level === 0 ? player.mute() : player.unMute(); }
+  try { localStorage.setItem(KEY + ':volume', JSON.stringify(vol)); } catch {}
+  draw();
+}
+function setVolume(v) { vol.level = clamp(Math.round(v), 0, 100); vol.muted = vol.level === 0; applyVolume(); }
+function toggleMute() { if (vol.muted && vol.level === 0) vol.level = 50; vol.muted = !vol.muted; applyVolume(); }
+const MIN = 0.3;
+
+const round = t => Math.round(t * 100) / 100;
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const endT = () => cur.end ?? duration;
+function fmt(t) {
+  const c = Math.round(t * 100), h = Math.floor(c / 360000), m = Math.floor(c / 6000) % 60;
+  const s = ((c % 6000) / 100).toFixed(2).padStart(5, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
+}
+function parse(s) {
+  s = s.trim();
+  if (!/^(\d+:){0,2}\d+(\.\d*)?$/.test(s)) return null;
+  return s.split(':').reduce((t, p) => t * 60 + Number(p), 0);
+}
+function videoId(s) {
+  s = s.trim();
+  if (/^[\w-]{11}$/.test(s)) return s;
+  try {
+    const u = new URL(/^https?:/i.test(s) ? s : 'https://' + s);
+    const host = u.hostname.replace(/^(www|m|music)\./, '');
+    let id = null;
+    if (host === 'youtu.be') id = u.pathname.split('/')[1];
+    else if (host === 'youtube.com' || host === 'youtube-nocookie.com')
+      id = u.searchParams.get('v') || u.pathname.match(/^\/(?:shorts|embed|live)\/([^/]+)/)?.[1];
+    return /^[\w-]{11}$/.test(id || '') ? id : null;
+  } catch { return null; }
+}
+function say(text, code) {
+  $('msg').hidden = !text; $('msg').textContent = text || '';
+  if (code) $('msg').append(Object.assign(document.createElement('code'), {textContent: code}));
+}
+function persist() {
+  store.last = cur.video ? {...cur, active} : null;
+  if (kv) { if (kvOk) { clearTimeout(push.t); push.t = setTimeout(push, 300); } return; }
+  try { localStorage.setItem(KEY, JSON.stringify(store)); }
+  catch { say('This browser is blocking storage, so loops will not be kept after you close the page.'); }
+}
+
+// Player
+const state = () => ready ? player.getPlayerState() : -1;
+const playing = () => state() === 1 || state() === 3;
+const now = () => ready ? player.getCurrentTime() || 0 : 0;
+function seek(t) { seekAt = performance.now(); seekTarget = t; resetMap(); player.seekTo(t, true); }
+function setRate() {
+  if (!ready) return;
+  player.setPlaybackRate(cur.pct / 100);
+  clearTimeout(setRate.t);
+  setRate.t = setTimeout(() => {
+    const r = player.getPlaybackRate();
+    if (playing() && Math.abs(r - cur.pct / 100) > .001) say(`YouTube is playing this video at ${r}x instead of ${(cur.pct / 100).toFixed(2)}x.`);
+  }, 1200);
+}
+function toggle() {
+  if (!ready) return;
+  if (preview) { stopPreview(); return player.pauseVideo(); }
+  if (playing()) { stopRecording(true); return player.pauseVideo(); }
+  wakeAudio(); holdUntil = 0;
+  const t = now();
+  if (jump || (looping && (t < cur.start - .05 || (endT() && t >= endT() - .05)))) seek(cur.start);
+  jump = false;
+  player.playVideo();
+}
+// Back to the loop start, paused. seekTo starts a cued video, so hold it paused for a moment.
+let holdUntil = 0;
+function toStart() {
+  if (!ready || !cur.video) return;
+  stopRecording(true); stopPreview();
+  holdUntil = performance.now() + 1500; jump = false; player.pauseVideo(); seek(cur.start);
+}
+function restart() {
+  holdUntil = 0;
+  if (!ready) return;
+  if (rec.mode === 'on') finishPass(true);
+  stopPreview(); wakeAudio(); jump = false; seek(cur.start); player.playVideo();
+}
+function stopPreview() { if (preview) { preview = null; draw(); } }
+// Start: the first 2 s of the loop. End: the last 2 s, then the first 2 s, to hear the seam.
+function startPreview(kind) {
+  if (!ready || !cur.video) return;
+  if (preview?.kind === kind) { stopPreview(); return player.pauseVideo(); }
+  stopRecording(true); wakeAudio(); holdUntil = 0;
+  const len = Math.max(0, endT() - cur.start), d = Math.min(PREVIEW, len);
+  // At the very end of the video YouTube stops on its own, so stop just short of it.
+  const end = cur.end == null ? Math.max(cur.start, duration - .1) : cur.end;
+  if (kind === 'start') preview = {kind, stopAt: cur.start + d};
+  else preview = {kind, stopAt: end, next: {from: cur.start, stopAt: cur.start + d}};
+  jump = false; seek(kind === 'start' ? cur.start : Math.max(cur.start, end - d)); player.playVideo(); draw();
+}
+function stepPreview() {
+  if (preview.next) { const n = preview.next; preview = {kind: preview.kind, stopAt: n.stopAt}; seek(n.from); player.playVideo(); }
+  else { preview = null; player.pauseVideo(); jump = true; draw(); }
+}
+const errors = {2: 'That video link is not valid.', 5: 'YouTube could not play this video here.', 100: 'This video is private or was removed.', 101: 'The owner of this video does not allow it to play outside YouTube.', 150: 'The owner of this video does not allow it to play outside YouTube.', 153: 'YouTube needs this page to be opened through a local web address, not as a file.'};
+function mount() {
+  if (!cur.video || !window.YT?.Player) return;
+  if (player) { if (ready) player.cueVideoById(cur.video); return; }
+  const first = cur.video;
+  player = new YT.Player('player', {
+    videoId: first, playerVars: {playsinline: 1, rel: 0, disablekb: 1, origin: location.origin},
+    events: {
+      onReady() { ready = true; if (cur.video !== first) player.cueVideoById(cur.video); setRate(); applyVolume(); },
+      onStateChange(e) {
+        // seekTo starts a cued video, so hold it after Enter.
+        if (e.data === 1 && performance.now() < holdUntil) { player.pauseVideo(); return; }
+        if (e.data === 1) { say(''); setRate(); if (jump) { jump = false; seek(cur.start); } }
+        if (e.data === 0 && preview) stepPreview();
+        else if (e.data === 0 && looping) { onWrap(true); restart(); }
+        if (e.data === 2 && preview && performance.now() - seekAt > 300) stopPreview();
+        if (e.data === 2 && (rec.mode === 'on' || rec.mode === 'armed') && performance.now() - seekAt > 300) stopRecording(true);
+        $('play').textContent = playing() ? 'Pause' : 'Play';
+      },
+      onError(e) { say(errors[e.data] || `YouTube reported an error (${e.data}).`); }
+    }
+  });
+}
+window.onYouTubeIframeAPIReady = mount;
+
+// ---------- Recording ----------
+// Takes are recorded from an input while the loop plays, trimmed so they start exactly at the loop start,
+// kept in this browser (IndexedDB) and played back in time with the video.
+const KEEP_MIN = 2;
+const loopLen = () => Math.max(MIN, endT() - cur.start);           // video seconds
+const rateNow = () => (ready && player.getPlaybackRate()) || cur.pct / 100;
+
+// IndexedDB: take details in 'takes', their audio in 'audio'.
+let dbp;
+const db = () => dbp ??= new Promise((ok, no) => { const r = indexedDB.open('yt-practicer', 1); r.onupgradeneeded = () => { r.result.createObjectStore('takes', {keyPath: 'id'}); r.result.createObjectStore('audio'); }; r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+async function idb(store, mode, fn) { const d = await db(); return new Promise((ok, no) => { const tx = d.transaction(store, mode), q = fn(tx.objectStore(store)); tx.oncomplete = () => ok(q?.result); tx.onerror = tx.onabort = () => no(tx.error); }); }
+const storeFail = e => { console.error(e); recSay('This browser could not save the recording. It may be out of space.'); };
+let takes = [];                       // every take's details
+const sound = new Map(), bufs = new Map(), wavePeaks = new Map();
+const saveTake = tk => idb('takes', 'readwrite', o => o.put(tk)).catch(storeFail);
+
+let recPrefs = {device: '', chan: '0', adjust: 0, level: 100};
+try { recPrefs = {...recPrefs, ...JSON.parse(localStorage.getItem(KEY + ':rec'))}; } catch {}
+const saveRecPrefs = () => { try { localStorage.setItem(KEY + ':rec', JSON.stringify(recPrefs)); } catch {} };
+
+// Audio engine: a tiny worklet copies the input in 4096-frame blocks stamped with their frame number.
+const CAP_JS = `class Cap extends AudioWorkletProcessor {
+  constructor() { super(); this.on = false; this.n = 0; this.pk = 0; this.port.onmessage = e => { this.on = e.data; this.buf = null; }; }
+  process(inputs) {
+    const inp = inputs[0]; if (!inp || !inp.length) return true;
+    for (const c of inp) for (let i = 0; i < c.length; i++) { const v = c[i] < 0 ? -c[i] : c[i]; if (v > this.pk) this.pk = v; }
+    if (++this.n % 16 === 0) { this.port.postMessage({t: 'pk', v: this.pk}); this.pk = 0; }
+    if (this.on) {
+      if (!this.buf) { this.buf = inp.map(() => new Float32Array(4096)); this.at = currentFrame; this.k = 0; }
+      for (let j = 0; j < this.buf.length; j++) this.buf[j].set(inp[j] || inp[0], this.k);
+      this.k += inp[0].length;
+      if (this.k >= 4096) { this.port.postMessage({t: 'chunk', frame: this.at, ch: this.buf}, this.buf.map(b => b.buffer)); this.buf = null; }
+    }
+    return true;
+  }
+}
+registerProcessor('cap', Cap);`;
+let ac = null, cap = null, mic = null, micSrc = null, micCh = 1, master = null, capturing = false, chunks = [];
+const gains = new Map(), srcs = new Map();
+async function audio() {
+  if (!ac) {
+    ac = new AudioContext({latencyHint: 'interactive'});
+    await ac.audioWorklet.addModule(URL.createObjectURL(new Blob([CAP_JS], {type: 'text/javascript'})));
+    cap = new AudioWorkletNode(ac, 'cap', {numberOfOutputs: 1});
+    const z = ac.createGain(); z.gain.value = 0; cap.connect(z).connect(ac.destination);
+    cap.port.onmessage = e => {
+      if (e.data.t === 'pk') { const db = 20 * Math.log10(e.data.v + 1e-6), m = $('meter'); m.firstChild.style.transform = `scaleX(${clamp((db + 60) / 60, 0, 1)})`; m.classList.toggle('hot', e.data.v > .97); }
+      else if (capturing) chunks.push(e.data);
+    };
+    master = ac.createGain(); master.gain.value = recPrefs.level / 100; master.connect(ac.destination);
+    for (const tk of takes) if (sound.has(tk.id)) makeBuf(tk);
+  }
+  if (ac.state !== 'running') await ac.resume();
+  return ac;
+}
+const wakeAudio = () => { if (here().length) audio().catch(() => {}); };
+function capture(on) { capturing = on; cap?.port.postMessage(on); if (!on) chunks = []; }
+
+// Time on the audio clock that is reaching the speakers right now.
+function heardNow() {
+  const ts = ac.getOutputTimestamp?.();
+  if (ts && ts.contextTime > 0 && ts.performanceTime > 0) return ts.contextTime + (performance.now() - ts.performanceTime) / 1000;
+  return ac.currentTime - (ac.baseLatency || 0) - (ac.outputLatency || 0);
+}
+// How late a sound you make shows up in the recording: output delay + input delay + your adjustment.
+function recLag() {
+  const out = clamp(ac.currentTime - heardNow(), 0, .5), inp = mic?.getAudioTracks()[0]?.getSettings().latency;
+  return out + (Number.isFinite(inp) ? inp : .01) + recPrefs.adjust / 1000;
+}
+// Where the loop start falls on the heard audio clock, from YouTube's position (accurate to ~1 ms).
+let mapS = [];
+const resetMap = () => { mapS = []; };
+function sampleMap(t) { if (!ac) return; mapS.push(heardNow() - (t - cur.start) / rateNow()); if (mapS.length > 80) mapS.shift(); }
+const mapStart = () => { if (mapS.length < 3) return null; const s = [...mapS].sort((a, b) => a - b); return s[s.length >> 1]; };
+
+// Inputs
+const micError = e => e.name === 'NotAllowedError' ? 'The browser blocked the microphone. Allow it for this site and try again.' : e.name === 'NotFoundError' ? 'No audio input was found.' : 'That input could not be opened: ' + e.message;
+async function openInput(id = recPrefs.device) {
+  await audio();
+  const want = d => ({audio: {...(d && {deviceId: {exact: d}}), echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: {ideal: 2}}});
+  let s;
+  try { s = await navigator.mediaDevices.getUserMedia(want(id)); }
+  catch (e) { if (id && (e.name === 'OverconstrainedError' || e.name === 'NotFoundError')) s = await navigator.mediaDevices.getUserMedia(want('')); else throw e; }
+  mic?.getTracks().forEach(t => t.stop()); micSrc?.disconnect();
+  mic = s; const tr = s.getAudioTracks()[0], set = tr.getSettings();
+  recPrefs.device = set.deviceId || ''; micCh = set.channelCount || 1; if (micCh < 2) recPrefs.chan = '0'; saveRecPrefs();
+  micSrc = ac.createMediaStreamSource(s); micSrc.connect(cap);
+  tr.onended = () => { stopRecording(true); mic = null; recSay('The input was disconnected. Turn it on again to record.'); recDraw(); };
+  await listDevices(); recDraw();
+}
+function closeInput() { stopRecording(true); mic?.getTracks().forEach(t => t.stop()); micSrc?.disconnect(); mic = null; recDraw(); }
+async function listDevices() {
+  const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
+  $('dev').replaceChildren(...(devs.length && devs[0].label ? devs.map(d => new Option(d.label || 'Input', d.deviceId, false, d.deviceId === recPrefs.device)) : [new Option('Turn on input to choose', '')]));
+  $('chan').replaceChildren(...(micCh > 1 ? [['0', 'Input 1, mono'], ['1', 'Input 2, mono'], ['s', 'Inputs 1 + 2, stereo']] : [['0', 'Input 1, mono']]).map(([v, n]) => new Option(n, v, false, v === recPrefs.chan)));
+}
+navigator.mediaDevices?.addEventListener?.('devicechange', () => { if (mic) listDevices(); });
+const srcName = () => recPrefs.chan === 's' ? 'Stereo, inputs 1 + 2' : 'Mono, input ' + (+recPrefs.chan + 1);
+
+// Recording: off → on (from the loop start right away) or armed (waiting for the next loop) → on.
+let rec = {mode: 'off'}, pending = [];
+async function recordPress() {
+  holdUntil = 0;
+  if (rec.mode !== 'off') return stopRecording(true);
+  if (!cur.video || !ready) return recSay('Load a video first.');
+  try { if (!mic) await openInput(); else await audio(); } catch (e) { return recSay(micError(e)); }
+  stopPreview(); if (!looping) { looping = true; draw(); }
+  capture(true);
+  if (playing()) { rec = {mode: 'armed'}; recSay('Recording starts at the top of the next loop.'); }
+  else {   // start right away, from the top of the loop
+    rec = {mode: 'on'}; jump = false; seek(cur.start); player.playVideo();
+    recSay('Recording one pass of the loop. Press R to stop early.');
+  }
+  recDraw();
+}
+function stopRecording(keep) {
+  if (rec.mode === 'off') return;
+  if (rec.mode === 'on' && keep) finishPass(true);
+  if (rec.mode === 'armed') recSay('Recording cancelled before it started.');
+  rec = {mode: 'off'};
+  if (!pending.length) capture(false);
+  recDraw();
+}
+// Called when the loop jumps back to its start (full: it reached the end).
+function onWrap(full) {
+  if (rec.mode === 'armed') { rec = {mode: 'on'}; recSay('Recording one pass of the loop. Press R to stop early.'); recDraw(); }
+  else if (rec.mode === 'on') {   // one pass per recording
+    finishPass(!full); rec = {mode: 'off'};
+    if (!pending.length) capture(false);
+    recSay('Saved. Press R to record another take.'); recDraw();
+  }
+}
+function finishPass(partial) {
+  const m = mapStart(); if (m == null || !ac) return;
+  const r = rateNow(), full = loopLen() / r, len = partial ? Math.min(full, heardNow() - m) : full;
+  if (len < KEEP_MIN) return;
+  const sr = ac.sampleRate, from = Math.round((m + recLag()) * sr), n = Math.round(len * sr);
+  const same = takes.filter(isHere(cur)), num = Math.max(0, ...same.map(t => +(/^Take (\d+)$/.exec(t.name)?.[1] || 0))) + 1;
+  const tk = {id: crypto.randomUUID(), video: cur.video, start: cur.start, end: cur.end, pct: cur.pct, rate: r, sr, len: n, chan: recPrefs.chan,
+    name: 'Take ' + num, src: srcName(), title: player.getVideoData?.().title || '', created: Date.now(), vol: 1, mute: false, solo: false, partial: len < full - .05};
+  pending.push({tk, from, n}); buildPending();
+}
+function buildPending() {
+  clearTimeout(buildPending.t);
+  const have = chunks.reduce((m, c) => Math.max(m, c.frame + c.ch[0].length), 0);
+  for (const p of [...pending]) {
+    if (have < p.from + p.n) continue;
+    pending.splice(pending.indexOf(p), 1);
+    const pick = p.tk.chan === 's' ? [0, 1] : [+p.tk.chan];
+    const out = pick.map(() => new Float32Array(p.n));
+    for (const c of chunks) {
+      const a = Math.max(p.from, c.frame), b = Math.min(p.from + p.n, c.frame + c.ch[0].length);
+      if (b > a) pick.forEach((j, k) => out[k].set((c.ch[j] || c.ch[0]).subarray(a - c.frame, b - c.frame), a - p.from));
+    }
+    // Short fades so the take doesn't click where it starts and stops.
+    const F = Math.min(96, p.n >> 2); for (const o of out) for (let i = 0; i < F; i++) { o[i] *= i / F; o[p.n - 1 - i] *= i / F; }
+    takes.push(p.tk); sound.set(p.tk.id, out); makeBuf(p.tk);
+    idb('audio', 'readwrite', o => o.put(out, p.tk.id)).then(() => saveTake(p.tk)).catch(storeFail);
+    navigator.storage?.persist?.().catch(() => {});
+    recSay(`Saved ${p.tk.name}${p.tk.partial ? ' (part of a pass)' : ''}.`);
+    renderTakes();
+  }
+  if (pending.length) buildPending.t = setTimeout(buildPending, 100);
+  else if (rec.mode === 'off') capture(false);
+  else { // keep only what a pass still in progress could need
+    const keep = Math.round((ac.currentTime - loopLen() / rateNow() - 3) * ac.sampleRate);
+    chunks = chunks.filter(c => c.frame + c.ch[0].length > keep);
+  }
+}
+
+// Playback: takes recorded at this loop and speed play along with the video.
+const sameEnd = (a, b) => a == null || b == null ? a == null && b == null : Math.abs(a - b) < .02;
+const isHere = c => tk => tk.video === c.video && Math.abs(tk.start - c.start) < .02 && sameEnd(tk.end, c.end);
+const here = () => takes.filter(isHere(cur)).sort((a, b) => a.created - b.created);
+const fits = tk => tk.pct === cur.pct;
+function makeBuf(tk) {
+  if (!ac) return; const ch = sound.get(tk.id); if (!ch) return;
+  const b = ac.createBuffer(ch.length, ch[0].length, tk.sr); ch.forEach((c, i) => b.copyToChannel(c, i)); bufs.set(tk.id, b);
+}
+function gainOf(tk) {
+  let g = gains.get(tk.id); if (!g) { g = ac.createGain(); g.connect(master); gains.set(tk.id, g); }
+  const solo = here().some(t => t.solo && fits(t));
+  g.gain.value = (solo ? tk.solo : !tk.mute) ? tk.vol : 0; return g;
+}
+const mixAll = () => { if (ac) for (const tk of here()) gainOf(tk); };
+function stopSrc(id) { const s = srcs.get(id); if (s) { try { s.node.stop(); } catch {} srcs.delete(id); } }
+function syncTakes(on) {
+  if (!ac) return;
+  const m = on ? mapStart() : null, want = m == null ? [] : here().filter(fits);
+  for (const id of [...srcs.keys()]) if (!want.some(t => t.id === id)) stopSrc(id);
+  for (const tk of want) {
+    const s = srcs.get(tk.id), b = bufs.get(tk.id);
+    if (!b || (s && Math.abs(s.m - m) < .03)) continue;
+    stopSrc(tk.id);
+    const when = Math.max(ac.currentTime + .005, m), off = when - m;
+    if (off >= b.duration - .01) continue;
+    const n = ac.createBufferSource(); n.buffer = b; n.connect(gainOf(tk)); n.start(when, off); srcs.set(tk.id, {node: n, m});
+  }
+}
+// Runs with the main 25 ms timer.
+function recTick(t, ok) {
+  if (ok) sampleMap(t); else resetMap();
+  syncTakes(ok && !preview);
+  const f = clamp((t - cur.start) / loopLen(), 0, 1); $('tracks').style.setProperty('--p', f);
+}
+
+// Interface
+function recSay(s) { $('recMsg').textContent = s || ''; }
+function recDraw() {
+  const b = $('recBtn'), m = rec.mode;
+  b.textContent = m === 'armed' ? 'Starts next loop' : m === 'on' ? 'Stop recording' : 'Record';
+  b.classList.toggle('live', m !== 'off'); b.disabled = !cur.video;
+  $('inOn').textContent = mic ? 'Turn off input' : 'Turn on input';
+  $('dev').disabled = $('chan').disabled = !mic || m !== 'off';
+  $('meter').hidden = !mic;
+  if (document.activeElement !== $('adjust')) $('adjust').value = recPrefs.adjust;
+  $('recLevel').value = recPrefs.level;
+}
+let takesKey = '';
+async function renderTakes() {
+  takesKey = `${cur.video}|${cur.start}|${cur.end}|${cur.pct}`;
+  const list = here(), box = $('tracks');
+  for (const tk of list) if (!sound.has(tk.id)) {
+    const a = await idb('audio', 'readonly', o => o.get(tk.id)).catch(() => null);
+    if (a) { sound.set(tk.id, a); makeBuf(tk); }
+  }
+  const others = takes.filter(t => t.video === cur.video && !isHere(cur)(t));
+  box.textContent = '';
+  if (!list.length) box.append(el('p', {className: 'none', textContent: cur.video ? 'No recordings for this loop yet. Press Record to make one.' : 'Load a video to record along with it.'}));
+  for (const tk of list) {
+    const off = !fits(tk);
+    const nm = el('input', {className: 'nm', value: tk.name, maxLength: 40, ariaLabel: 'Take name', onfocus() { this.select(); },
+      onchange() { tk.name = this.value.trim() || tk.name; this.value = tk.name; saveTake(tk); }, onkeydown(e) { if (e.key === 'Enter' || e.key === 'Escape') this.blur(); }});
+    const pen = el('button', {className: 'pen', ariaLabel: 'Rename ' + tk.name, title: 'Rename', onclick: () => nm.focus()});
+    pen.innerHTML = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M2 14l1-4 8-8 3 3-8 8z"/></svg>';
+    const sub = el('small', {textContent: `${tk.src} · ${(tk.pct / 100).toFixed(2)}x${tk.partial ? ' · part' : ''}`});
+    const cv = el('canvas', {className: 'wave'}), wv = el('div', {className: 'wv'}, cv);
+    const tog = (k, L) => { const x = el('button', {className: 'tg ' + k, textContent: L, disabled: off, ariaLabel: (k === 'mute' ? 'Mute ' : 'Solo ') + tk.name, title: k === 'mute' ? 'Mute' : 'Solo',
+      onclick() { tk[k] = !tk[k]; saveTake(tk); mixAll(); renderTakes(); }}); x.setAttribute('aria-pressed', tk[k]); return x; };
+    const dl = el('button', {className: 'tg small', textContent: '↓', title: 'Download as WAV', ariaLabel: 'Download ' + tk.name, onclick: () => download(tk)});
+    const del = el('button', {className: 'tg small', textContent: '×', title: 'Delete', ariaLabel: 'Delete ' + tk.name, onclick() {
+      if (!this.dataset.sure) { this.dataset.sure = 1; this.textContent = 'Delete?'; this.classList.add('sure'); setTimeout(() => { if (this.isConnected) { delete this.dataset.sure; this.textContent = '×'; this.classList.remove('sure'); } }, 3000); return; }
+      removeTake(tk); }});
+    const row = el('div', {className: 'trk' + (off ? ' other' : '') + (!off && gainIs0(tk) ? ' quiet' : '')},
+      el('div', {className: 'tn'}, el('div', {className: 'nmr'}, nm, pen), sub), wv, el('div', {className: 'ms'}, tog('mute', 'M'), tog('solo', 'S'), dl, del));
+    if (off) row.append(el('button', {className: 'use', textContent: `Recorded at ${(tk.pct / 100).toFixed(2)}x. Switch to that speed to play along`, onclick: () => setSpeed(tk.pct)}));
+    box.append(row);
+    requestAnimationFrame(() => drawWave(cv, tk));
+  }
+  if (others.length) {
+    const seen = new Map(); for (const t of others) { const k = `${t.start}|${t.end}`; if (!seen.has(k)) seen.set(k, {t, n: 0}); seen.get(k).n++; }
+    box.append(el('p', {className: 'none', textContent: 'Recordings on other loops of this video:'}));
+    for (const {t, n} of seen.values()) box.append(el('button', {className: 'other-loop', textContent: `${fmt(t.start)} to ${t.end == null ? 'end' : fmt(t.end)} · ${n} ${n === 1 ? 'take' : 'takes'}`,
+      onclick: () => open({video: t.video, start: t.start, end: t.end, pct: t.pct, beats: cur.beats})}));
+  }
+  mixAll();
+}
+function gainIs0(tk) { const solo = here().some(t => t.solo && fits(t)); return !(solo ? tk.solo : !tk.mute); }
+function drawWave(c, tk) {
+  const ch = sound.get(tk.id), w = c.clientWidth, h = c.clientHeight, r = devicePixelRatio || 1; if (!ch || !w) return;
+  // A part-pass take is drawn against the full loop length, so it lines up with the playhead.
+  const N = 240, whole = !tk.partial, full = whole ? ch[0].length : Math.max(ch[0].length, Math.round(loopLen() / (tk.pct / 100) * tk.sr));
+  let p = wavePeaks.get(tk.id);
+  if (!p) { p = new Float32Array(N); for (const c2 of ch) for (let i = 0; i < c2.length; i++) { const b = Math.min(N - 1, i * N / full | 0), v = Math.abs(c2[i]); if (v > p[b]) p[b] = v; } if (whole || duration) wavePeaks.set(tk.id, p); }
+  c.width = w * r; c.height = h * r; const g = c.getContext('2d'); g.scale(r, r); g.fillStyle = getComputedStyle(c).color;
+  const mx = Math.max(.05, ...p); for (let i = 0; i < N; i++) { const a = Math.max(1, p[i] / mx * h); g.fillRect(i * w / N, (h - a) / 2, Math.max(.8, w / N - .6), a); }
+}
+async function removeTake(tk) {
+  stopSrc(tk.id); takes = takes.filter(t => t !== tk); sound.delete(tk.id); bufs.delete(tk.id); wavePeaks.delete(tk.id);
+  gains.get(tk.id)?.disconnect(); gains.delete(tk.id);
+  await idb('audio', 'readwrite', o => o.delete(tk.id)).catch(storeFail); await idb('takes', 'readwrite', o => o.delete(tk.id)).catch(storeFail);
+  recSay(`Deleted ${tk.name}.`); renderTakes();
+}
+function download(tk) {
+  const ch = sound.get(tk.id); if (!ch) return;
+  const n = ch[0].length, C = ch.length, v = new DataView(new ArrayBuffer(44 + n * C * 2)), s = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  s(0, 'RIFF'); v.setUint32(4, 36 + n * C * 2, true); s(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, C, true); v.setUint32(24, tk.sr, true); v.setUint32(28, tk.sr * C * 2, true); v.setUint16(32, C * 2, true); v.setUint16(34, 16, true); s(36, 'data'); v.setUint32(40, n * C * 2, true);
+  let o = 44; for (let i = 0; i < n; i++) for (const c of ch) { v.setInt16(o, clamp(Math.round(c[i] * 32767), -32768, 32767), true); o += 2; }
+  const a = el('a', {href: URL.createObjectURL(new Blob([v.buffer], {type: 'audio/wav'})), download: `${(tk.title || 'YouTube').replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0, 60)} - ${tk.name}.wav`});
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+
+function open(next, id = null) {
+  stopRecording(true);
+  const same = next.video === cur.video;
+  const was = playing();
+  cur = {video: next.video, start: next.start || 0, end: next.end ?? null, pct: next.pct || 100, beats: next.beats || null};
+  active = id; jump = true; preview = null; say('');
+  if (!same) { duration = 0; mount(); }
+  else if (ready && was) { jump = false; seek(cur.start); }
+  setRate(); changed(); list();
+}
+
+// Runs constantly: moves the playhead and sends playback back to the start of the loop.
+setInterval(() => {
+  if (!ready) return;
+  const d = player.getDuration() || 0;
+  if (d && d !== duration && player.getVideoData?.().video_id === cur.video) { duration = d; if (cur.end > d) cur.end = null; draw(); }
+  const t = now();
+  // After a seek YouTube briefly reports the old time, so wait for it to catch up.
+  const settling = performance.now() - seekAt < 800 && Math.abs(t - seekTarget) > .5;
+  if (preview) { if (state() === 1 && !settling && t >= preview.stopAt) stepPreview(); }
+  else if (looping && state() === 1 && !settling && !jump && endT() && (t >= endT() || t < cur.start - .5)) { onWrap(t >= endT()); seek(cur.start); }
+  recTick(t, state() === 1 && !settling && !jump);
+  if (!settling) { $('head').style.left = pos(t) + '%'; $('clock').textContent = `${fmt(t)} of ${fmt(duration)}`; }
+}, 25);
+
+// Drawing
+const span = () => duration || cur.end || 1;
+const pos = t => clamp(t / span() * 100, 0, 100);
+function draw() {
+  recDraw();
+  if (takesKey !== `${cur.video}|${cur.start}|${cur.end}|${cur.pct}`) renderTakes();
+  const a = pos(cur.start), b = cur.end == null ? 100 : pos(cur.end);
+  $('a').style.left = a + '%'; $('b').style.left = b + '%';
+  $('region').style.left = a + '%'; $('region').style.width = b - a + '%';
+  $('a').ariaValueNow = cur.start; $('a').ariaValueText = fmt(cur.start);
+  $('b').ariaValueNow = endT(); $('b').ariaValueText = fmt(endT());
+  for (const k of ['a', 'b']) { $(k).ariaValueMin = 0; $(k).ariaValueMax = span(); }
+  if (document.activeElement !== $('start')) $('start').value = fmt(cur.start);
+  if (document.activeElement !== $('end')) $('end').value = endT() ? fmt(endT()) : 'End';
+  if (document.activeElement !== $('speed')) $('speed').value = (cur.pct / 100).toFixed(2);
+  $('slide').value = cur.pct;
+  const silent = vol.muted || vol.level === 0;
+  $('vol').value = silent ? 0 : vol.level; $('volNum').textContent = (silent ? 0 : vol.level) + '%';
+  $('vmute').textContent = silent ? 'Unmute video' : 'Mute video'; $('vmute').ariaPressed = silent;
+  $('mute').innerHTML = silent ? ICON.muted : ICON.vol; $('mute').ariaPressed = silent; $('mute').ariaLabel = silent ? 'Unmute' : 'Mute';
+  $('track').classList.toggle('off', !looping);
+  $('loop').textContent = looping ? 'Loop on' : 'Loop off'; $('loop').ariaPressed = looping;
+  for (const id of ['play', 'restart', 'saveBtn', 'setA', 'setB', 'prevA', 'prevB']) $(id).disabled = !cur.video;
+  for (const [id, k, label] of [['prevA', 'start', 'Preview start'], ['prevB', 'end', 'Preview end']]) {
+    const on = preview?.kind === k; $(id).classList.toggle('on', on); $(id).innerHTML = on ? ICON.stop + 'Stop preview' : ICON.play + label;
+  }
+  const L = store.loops.find(l => l.id === active);
+  const dirty = L && (L.start !== cur.start || L.end !== cur.end || L.pct !== cur.pct);
+  $('update').hidden = !dirty;
+  if (dirty) $('update').textContent = `Update “${L.name}”`;
+}
+function changed() { draw(); persist(); }
+function setTime(which, t) {
+  stopRecording(true);
+  const max = duration || Infinity;
+  if (which === 'start') cur.start = round(clamp(t, 0, Math.max(0, (endT() || Infinity) - MIN)));
+  else { t = round(clamp(t, cur.start + MIN, max)); cur.end = duration && t >= duration - .01 ? null : t; }
+  changed();
+}
+// Marking or typing a point past the other one moves that one too, so a new section can be marked from anywhere.
+function mark(which) {
+  if (cur.video) place(which, round(now()));
+}
+function place(which, t) {
+  if (which === 'start' && endT() && t > endT() - MIN) cur.end = null;
+  if (which === 'end' && t < cur.start + MIN) cur.start = 0;
+  setTime(which, t);
+}
+function setSpeed(p) { if (!Number.isFinite(p)) return draw(); stopRecording(true); cur.pct = clamp(Math.round(p / 5) * 5, 25, 200); setRate(); changed(); }
+function setLoop() { looping = !looping; if (!looping) stopRecording(true); draw(); }
+
+// Saved loops
+const byId = id => store.loops.find(l => l.id === id);
+function el(tag, props, ...kids) { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; }
+function list() {
+  const box = $('list'); box.textContent = '';
+  if (!store.loops.length) box.append(el('p', {id: 'empty', textContent: 'Set a start, end and speed, then save it here to come back to it.'}));
+  const groups = new Map();
+  for (const l of store.loops) groups.set(l.video, [...(groups.get(l.video) || []), l]);
+  for (const [vid, loops] of [...groups].sort((x, y) => (y[0] === cur.video) - (x[0] === cur.video))) {
+    box.append(el('h3', {textContent: loops.find(l => l.title)?.title || `Video ${vid}`}));
+    for (const l of loops) {
+      const row = el('div', {className: 'item' + (l.id === active ? ' on' : '')});
+      if (renaming === l.id) {
+        const f = el('input', {id: 'rename', value: l.name, ariaLabel: 'New name'});
+        let done = false;
+        const finish = ok => { if (done) return; done = true; if (ok && f.value.trim()) l.name = f.value.trim(); renaming = null; changed(); list(); };
+        f.onkeydown = e => { if (e.key === 'Enter') finish(true); if (e.key === 'Escape') finish(false); };
+        f.onblur = () => finish(true);
+        row.append(f); box.append(row); f.focus(); f.select();
+        continue;
+      }
+      row.append(
+        el('button', {className: 'open', onclick: () => open(l, l.id)}, l.name, el('small', {textContent: `${fmt(l.start)} to ${l.end == null ? 'end' : fmt(l.end)}, ${(l.pct / 100).toFixed(2)}x`})),
+        el('button', {textContent: 'Rename', ariaLabel: `Rename ${l.name}`, onclick: () => { renaming = l.id; list(); }}),
+        el('button', {textContent: 'Delete', ariaLabel: `Delete ${l.name}`, onclick: () => {
+          removed = {loop: l, at: store.loops.indexOf(l)};
+          store.loops.splice(removed.at, 1); if (active === l.id) active = null;
+          $('undo').hidden = false; $('undo').firstChild.textContent = `Deleted “${l.name}”`; changed(); list();
+        }}));
+      box.append(row);
+    }
+  }
+}
+$('undo').lastChild.onclick = () => { store.loops.splice(removed.at, 0, removed.loop); $('undo').hidden = true; changed(); list(); };
+$('save').onsubmit = e => {
+  e.preventDefault(); if (!cur.video) return;
+  const n = store.loops.filter(l => l.video === cur.video).length + 1;
+  const l = {...cur, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: $('name').value.trim() || `Loop ${n}`, title: ready && player.getVideoData?.().title || ''};
+  store.loops.push(l); active = l.id; $('name').value = ''; $('name').blur(); changed(); list();
+};
+$('update').onclick = () => { const l = byId(active); Object.assign(l, {start: cur.start, end: cur.end, pct: cur.pct}); changed(); list(); };
+
+// Controls
+$('load').onsubmit = e => {
+  e.preventDefault(); const id = videoId($('url').value);
+  if (!id) return say('That does not look like a YouTube video link.');
+  $('url').value = ''; $('url').blur(); open({video: id, pct: cur.pct});
+};
+$('play').onclick = toggle; $('restart').onclick = restart; $('loop').onclick = setLoop;
+$('setA').onclick = () => mark('start'); $('setB').onclick = () => mark('end');
+$('prevA').onclick = () => startPreview('start'); $('prevB').onclick = () => startPreview('end');
+document.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { const [w, d] = b.dataset.n.split(','); setTime(w, (w === 'start' ? cur.start : endT()) + Number(d)); });
+document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => setSpeed(cur.pct + Number(b.dataset.s)));
+$('slide').oninput = e => setSpeed(Number(e.target.value));
+$('vol').oninput = e => setVolume(Number(e.target.value)); $('mute').onclick = toggleMute;
+for (const w of ['start', 'end']) $(w).onchange = e => { const t = parse(e.target.value); e.target.blur(); if (t == null) { say('Type a time like 1:23.5 or 83.5.'); draw(); } else { say(''); place(w, t); } };
+$('speed').onchange = e => { const v = parseFloat(e.target.value); e.target.blur(); setSpeed(v * 100); };
+for (const w of ['start', 'end', 'speed']) $(w).addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+
+let drag = null;
+$('track').onpointerdown = e => { if (!cur.video || !duration) return; drag = e.target.id === 'a' ? 'start' : e.target.id === 'b' ? 'end' : 'seek'; $('track').setPointerCapture(e.pointerId); move(e); };
+$('track').onpointermove = e => drag && drag !== 'seek' && move(e);
+$('track').onpointerup = $('track').onpointercancel = () => drag = null;
+function move(e) {
+  const r = $('track').getBoundingClientRect(), t = clamp((e.clientX - r.left) / r.width, 0, 1) * duration;
+  if (drag === 'seek') { stopPreview(); stopRecording(true); jump = false; seek(looping ? clamp(t, cur.start, endT() - .1) : t); }
+  else if (e.type === 'pointermove') setTime(drag, t);
+}
+for (const [id, w] of [['a', 'start'], ['b', 'end']]) $(id).onkeydown = e => {
+  const d = {ArrowLeft: -.1, ArrowRight: .1, ArrowDown: -1, ArrowUp: 1}[e.key];
+  if (d) { e.preventDefault(); setTime(w, (w === 'start' ? cur.start : endT()) + d); }
+};
+
+// Space always means play / pause, except while typing a link or a name.
+const typing = e => ['url', 'name', 'rename'].includes(e.target.id);
+addEventListener('keydown', e => {
+  if (typing(e) || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) { if (e.target.matches('input')) e.target.blur(); toggle(); } return; }
+  if (e.target.matches('input:not([type=range]), select')) return;
+  const f = {r: recordPress, enter: toStart, l: setLoop, '[': () => mark('start'), ']': () => mark('end'), ',': () => startPreview('start'), '.': () => startPreview('end'), '-': () => setSpeed(cur.pct - 5), m: toggleMute, '=': () => setSpeed(cur.pct + 5), '+': () => setSpeed(cur.pct + 5)}[e.key.toLowerCase()];
+  if (f) { e.preventDefault(); f(); }
+}, true);
+addEventListener('keyup', e => { if (e.code === 'Space' && !typing(e)) e.preventDefault(); }, true);
+// Clicking the video moves keyboard focus into YouTube's frame; take it back so Space keeps working.
+addEventListener('blur', () => setTimeout(() => { if (document.activeElement?.tagName === 'IFRAME') { document.activeElement.blur(); window.focus(); } }, 150));
+
+if (store.last?.video) { cur = {video: store.last.video, start: store.last.start || 0, end: store.last.end ?? null, pct: store.last.pct || 100, beats: store.last.beats || null}; active = store.last.active; jump = true; }
+$('recBtn').onclick = recordPress;
+$('vmute').onclick = toggleMute;
+$('inOn').onclick = () => mic ? closeInput() : openInput().catch(e => recSay(micError(e)));
+$('dev').onchange = () => openInput($('dev').value).catch(e => recSay(micError(e)));
+$('chan').onchange = () => { recPrefs.chan = $('chan').value; saveRecPrefs(); };
+$('adjust').onchange = () => { recPrefs.adjust = clamp(Math.round(+$('adjust').value || 0), -300, 300); saveRecPrefs(); recDraw(); };
+$('recLevel').oninput = e => { recPrefs.level = +e.target.value; saveRecPrefs(); if (master) master.gain.value = recPrefs.level / 100; };
+for (const id of ['adjust']) $(id).addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+try { takes = (await idb('takes', 'readonly', o => o.getAll())) || []; } catch (e) { console.error(e); }
+draw(); list();
+if (kv && !kvOk) say('Could not load your saved loops from the server. Reload to try again. Changes made now will not be saved.');
+addEventListener('pagehide', () => { if (kvOk) push(); });
+if (!location.protocol.startsWith('http')) say('YouTube will not play inside a page opened as a file. In a terminal, go to the folder this file is in, run the command below, then open http://localhost:8765/youtube-practicer.html', 'python3 -m http.server 8765 --bind 127.0.0.1');
+else document.body.append(el('script', {src: 'https://www.youtube.com/iframe_api', onerror: () => say('Could not reach YouTube. Check your connection or ad blocker, then reload.')}));
+})();
+</script>
+</body>
+</html>

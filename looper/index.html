@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Loop recorder</title>
+<meta name="claude:search" content="A loop recorder and overdub looper for song ideas, like a loop pedal in the browser. Pick a mono or stereo input, record a first loop freely or to a click, then stack overdubs as separate tracks or drop in drum loops and other audio files that stretch to fit, with mute, solo, volume, snap-to-beat timing repair, tempo changes that stretch every track without altering the recordings, loop doubling with per-track repeats, and zip export of WAVs that can be imported again. Marigold pedal-style page with a circular waveform and playhead.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#17150f);--ink:light-dark(#17150f,#f6f1e2);--line:light-dark(#d9d5c8,#3a362a);--soft:light-dark(#f4f1e8,#232017);--stage:light-dark(#ffc21a,#e9ab00);--on:#17150f;--rec:#d3170f;--mute:light-dark(#625d50,#aca592)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Archivo,system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border:2px solid currentColor;background:none;border-radius:8px;padding:0 14px;font-weight:600}
+button:disabled,input:disabled,select:disabled{opacity:.4;cursor:default}
+button[aria-pressed=true]{background:var(--b,var(--ink));color:var(--f,var(--bg));border-color:var(--b,var(--ink))}
+:focus-visible{outline:3px solid #2468d8;outline-offset:2px}
+input:not([type=range]),select{min-height:44px;border:2px solid var(--line);border-radius:8px;background:var(--bg);padding:0 10px;width:100%}
+input[type=range]{accent-color:var(--ink);width:100%;height:44px;margin:0}
+.wrap{max-width:1240px;margin:auto;padding:0 20px}
+header .wrap{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding-block:12px}
+h1{font-size:20px;font-stretch:115%;font-weight:800;margin:0 auto 0 0}
+header select{width:auto;max-width:230px}
+#stage{background:var(--stage);color:var(--on);--b:var(--on);--f:var(--stage)}
+#stage .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:36px;align-items:center;padding-block:26px}
+#ring{display:block;width:100%;aspect-ratio:1;max-width:500px;margin:auto}
+#name{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;padding:0;font-size:clamp(32px,5vw,50px);line-height:1.05;font-weight:800;font-stretch:112%;min-height:56px}
+#name:hover,#name:focus{border-color:var(--on)}
+#say{min-height:3em;margin:6px 0 14px;max-width:44ch;font-weight:500}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+#rec{width:100%;min-height:84px;background:var(--rec);border-color:var(--rec);color:#fff;font-size:24px;font-weight:800;font-stretch:112%;border-radius:12px;margin-bottom:10px}
+#tap{min-width:92px;touch-action:manipulation}#tap.on{background:var(--on);color:var(--stage);border-color:var(--on)}
+#rec.live{background:var(--on);border-color:var(--on)}
+#stage .row button{flex:1 1 auto}
+#stage input:not(#name){background:transparent;border-color:var(--on)}
+.tempo{margin-top:16px;padding-top:14px;border-top:2px solid var(--on)}
+.tempo label,.f{flex:1 1 74px;font-size:14px;font-weight:600;display:block}
+#tempoNote{font-size:14px;margin:8px 0 0;min-height:1.45em}
+section{padding-block:26px}h2{font-size:22px;font-stretch:110%;font-weight:800;margin:0 0 12px}
+#input{background:var(--soft)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:18px;align-items:start}
+.meter{height:14px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:7px}.meter i{display:block;height:100%;width:100%;transform:scaleX(0);transform-origin:left;background:var(--ink)}.meter.hot i{background:var(--rec)}
+.hint{color:var(--mute);font-size:14px;margin:6px 0 0}
+.t{display:grid;grid-template-columns:minmax(110px,1.1fr) minmax(120px,2.4fr) auto minmax(80px,1fr) 104px 84px auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.t.off canvas{opacity:.25}.reps{display:flex;gap:2px;margin-top:4px}.reps button{flex:1 1 0;min-height:32px;padding:0;font-size:13px;border-width:1px;border-radius:5px;overflow:hidden;white-space:nowrap}.reps [aria-pressed=false]{color:var(--mute);border-style:dashed}.t .ms .loop{width:62px}.t canvas{width:100%;height:52px;display:block}
+.t .ms{display:flex;gap:6px}.t .ms button{width:46px;padding:0}
+.t .mute[aria-pressed=true]{--b:var(--rec);--f:#fff}.t .solo[aria-pressed=true]{--b:var(--stage);--f:var(--on)}
+.t small{color:var(--mute);font-size:13px;display:block}.t .nm{border:0;border-bottom:2px dashed var(--line);border-radius:0;padding:0;min-height:36px;font-weight:600;background:none;text-overflow:ellipsis}.t .nm:hover,.t .nm:focus{border-bottom:2px solid var(--ink)}.nmr{display:flex;align-items:center;gap:4px}.nmr button{border:0;padding:0;flex:0 0 36px}.nmr svg{width:16px;height:16px;display:block;margin:auto}
+.wv{position:relative;user-select:none;-webkit-user-select:none}.wv canvas{cursor:crosshair;touch-action:pan-y}.sel{position:absolute;inset-block:0;pointer-events:none;background:color-mix(in srgb,var(--stage) 45%,transparent);border-inline:2px solid var(--ink)}
+.selbar{position:absolute;top:calc(100% + 4px);z-index:2;display:flex;gap:6px;padding:6px;background:var(--bg);border:2px solid var(--ink);border-radius:10px}.selbar button{white-space:nowrap}.selbar .cut{background:var(--rec);border-color:var(--rec);color:#fff}
+#trk.drop{outline:4px dashed var(--stage);outline-offset:-10px}.t small select{min-height:32px;padding:0 4px;font-size:13px;margin-top:4px}
+.th{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}.th h2{margin:0 auto 0 0}.th button{min-width:112px}#allMute.on{background:var(--rec);border-color:var(--rec);color:#fff}#allSolo.on{background:var(--stage);border-color:var(--stage);color:var(--on)}
+.t label{font-size:13px;color:var(--mute)}
+#empty{border-top:1px solid var(--line);padding:22px 0;color:var(--mute);margin:0}
+kbd{font:600 14px Archivo,sans-serif;border:1px solid var(--line);border-radius:5px;padding:1px 7px;background:var(--bg)}
+.keys{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px;color:var(--mute);padding-bottom:36px}
+@media(max-width:640px){#stage .wrap{grid-template-columns:minmax(0,1fr);gap:14px}#ring{max-width:290px}.t{grid-template-columns:minmax(0,1fr) auto}.t .lane{grid-column:1/-1;grid-row:2}}
+</style></head><body>
+<header><div class="wrap"><h1>Loop recorder</h1>
+<select id="songs" aria-label="Open song"></select><button id="new">New song</button><button id="import">Import</button><button id="export">Export</button><input id="file" type="file" accept=".zip,application/zip" hidden><button id="del">Delete song</button></div></header>
+<main>
+<div id="stage"><div class="wrap">
+<canvas id="ring" role="img" aria-label="Loop position and track waveforms"></canvas>
+<div>
+<input id="name" aria-label="Song name" maxlength="60" autocomplete="off">
+<p id="say" role="status"></p>
+<button id="rec">Record</button>
+<div class="row"><button id="play">Play</button><button id="undo">Undo</button><button id="redo">Redo</button><button id="click" aria-pressed="true">Click</button><button id="count" aria-pressed="true">Count-in</button><button id="stack" aria-pressed="false">Stack passes</button></div>
+<div class="tempo">
+<div class="row" role="group" aria-label="How the first loop sets time" style="margin-bottom:12px"><button id="mFree">Play free, find tempo</button><button id="mClick">Set tempo first</button></div>
+<div class="row"><label>BPM<input id="bpm" type="number" min="30" max="300" step="0.1"></label><label>Bars<input id="bars" type="number" min="1" max="64" step="1"></label><label>Beats per bar<input id="beats" type="number" min="1" max="12" step="1"></label><button id="tap">Tap</button><button id="half" aria-label="Halve tempo">½× BPM</button><button id="dbl" aria-label="Double tempo">2× BPM</button></div>
+<div class="row" style="margin-top:10px"><button id="longer">Double length</button><button id="shorter">Halve length</button><button id="home" hidden></button></div>
+<p id="tempoNote"></p></div>
+</div></div></div>
+<section id="input"><div class="wrap"><h2>Input</h2><div class="grid">
+<div><label class="f">Device<select id="dev"><option>Turn on input to choose</option></select></label><button id="on" style="margin-top:10px">Turn on input</button></div>
+<div><label class="f">Record from<select id="chan"></select></label><div class="meter" id="m0"><i></i></div><div class="meter" id="m1"><i></i></div><p class="hint">Set gain on your interface so the bar stays out of red.</p></div>
+<div><label class="f">Timing offset, ms<input id="lat" type="number" min="0" max="500" step="0.1"></label><button id="cal" style="margin-top:10px">Measure it</button><p class="hint" id="latNote"></p></div>
+<div><button id="mon" aria-pressed="false">Hear input here</button><p class="hint">Leave this off and use direct monitoring on your interface. Browser monitoring always lags a little.</p></div>
+</div></div></section>
+<section id="trk"><div class="wrap"><div class="th"><h2>Tracks</h2><button id="add">Add audio file</button><input id="addFile" type="file" accept="audio/*,.wav,.mp3,.m4a,.aif,.aiff,.flac,.ogg" multiple hidden><button id="allMute" disabled>Unmute all</button><button id="allSolo" disabled>Unsolo all</button></div><div id="tracks"></div><p id="empty">Nothing recorded yet. Every pass you record appears here as its own track. You can also drop in a drum loop or any audio file.</p></div></section>
+<div class="wrap"><p class="hint" id="store"></p>
+<p class="keys"><span><kbd>Space</kbd> play or stop</span><span><kbd>R</kbd> record</span><span><kbd>Esc</kbd> discard take</span><span><kbd>⌘Z</kbd> undo</span><span><kbd>Delete</kbd> delete the part you selected by dragging on a waveform</span><span><kbd>C</kbd> click</span><span><kbd>T</kbd> tap tempo</span><span><kbd>1</kbd>–<kbd>9</kbd> mute, with Shift to solo</span><span><kbd>M</kbd> unmute all, or mute again</span><span><kbd>S</kbd> unsolo all, or solo again</span></p></div>
+</main>
+<script src="warp.js"></script>
+<script>
+{
+const $ = i => document.getElementById(i), SR = 48000, BINS = 360, XF = 192;
+const uid = () => crypto.randomUUID();
+const ls = { get(k, d) { try { return JSON.parse(localStorage.getItem('looper:' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('looper:' + k, JSON.stringify(v)); } catch {} } };
+const say = t => { $('say').textContent = t; };
+
+// ---- storage: song details and audio live in IndexedDB
+let dbp;
+const db = () => dbp ??= new Promise((ok, no) => { const r = indexedDB.open('loop-recorder', 1); r.onupgradeneeded = () => { r.result.createObjectStore('songs', { keyPath: 'id' }); r.result.createObjectStore('audio'); }; r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+async function idb(store, mode, fn) { const d = await db(); return new Promise((ok, no) => { const tx = d.transaction(store, mode), q = fn(tx.objectStore(store)); tx.oncomplete = () => ok(q?.result); tx.onerror = tx.onabort = () => no(tx.error); }); }
+const storeFail = e => { console.error(e); $('store').textContent = 'This browser could not save your last change. Export it before you close the page.'; };
+let saveT;
+function save() { song.updated = Date.now(); clearTimeout(saveT); saveT = setTimeout(flush, 250); }
+function flush() { clearTimeout(saveT); saveT = 0; const s = structuredClone(song); return idb('songs', 'readwrite', o => o.put(s)).then(listSongs).catch(storeFail); }
+
+// ---- state
+let song, audio = new Map(), warped = new Map(), past = [], future = [], st = { playing: false, n: 0, t0: 0, len: 0, take: null };
+let ctx, node, stream, srcNode, chans = 0, devLabel = '', engineP, live = new Map(), dirty = true;
+const prefs = Object.assign({ click: true, count: true, stack: false, chan: '0', dev: '' }, ls.get('prefs', {}));
+const fresh = () => ({ id: uid(), name: 'New idea', mode: ls.get('mode', 'free'), bpm: 100, bars: 4, beats: 4, len: 0, tracks: [], created: Date.now(), updated: Date.now() });
+const post = (m, x) => node?.port.postMessage(m, x || []);
+const locked = () => song.tracks.length > 0 || live.size > 0;
+const gridLen = () => Math.round(60 / song.bpm * song.beats * song.bars * SR);
+const gain = t => { const solo = song.tracks.some(x => x.solo); return (solo ? t.solo : !t.mute) ? t.vol : 0; };
+
+// "Unmute all" / "Unsolo all" remember which tracks they cleared, so a second press puts them back. Changing one by hand forgets that.
+const held = k => song.tracks.filter(t => song.held?.[k]?.includes(t.id));
+function flip(t, k) { t[k] = !t[k]; if (song.held) delete song.held[k]; sendMix(); save(); render(); }
+function flipAll(k) {
+  const on = song.tracks.filter(t => t[k]), list = on.length ? on : held(k); if (!list.length) return;
+  song.held = { ...song.held, [k]: on.length ? on.map(t => t.id) : [] };
+  for (const t of list) t[k] = !on.length;
+  sendMix(); save(); render();
+}
+
+function sendLoop(keep = false) {
+  if (!locked()) { song.len = song.mode === 'click' ? gridLen() : 0; delete song.home; }
+  post({ t: 'loop', keep, len: song.len, bars: song.bars, beats: song.beats });
+}
+const sendMix = () => post({ t: 'mix', m: song.tracks.map(t => ({ id: t.id, g: gain(t), nudge: Math.round(t.nudge * SR / 1000) })) });
+const heard = t => warped.get(t.id) || audio.get(t.id);
+const sendTrack = t => { const c = heard(t); if (c) post({ t: 'add', id: t.id, ch: c, g: gain(t), nudge: Math.round(t.nudge * SR / 1000) }); };
+const sel = () => prefs.chan === 's' ? [0, 1] : [+prefs.chan || 0];
+const latInfo = () => { const m = ls.get('lat:' + devLabel, null); if (m != null) return { ms: m.ms, how: m.how }; const s = stream?.getAudioTracks()[0].getSettings(); return { ms: ctx && s ? ((ctx.baseLatency || 0) + (ctx.outputLatency || 0) + (s.latency || .003)) * 1000 + 3 : 0, how: 'estimate' }; };
+function sendPrefs() {
+  const l = latInfo().ms * SR / 1000;
+  post({ t: 'set', v: { click: prefs.click, stack: prefs.stack, sel: sel(), lat: Math.round(l), inLat: Math.round(l / 2), mon: $('mon').getAttribute('aria-pressed') === 'true' ? 1 : 0 } });
+}
+
+// ---- audio
+function engine() {
+  return engineP ??= (async () => {
+    ctx = new AudioContext({ latencyHint: 0, sampleRate: SR });
+    try { await ctx.audioWorklet.addModule('engine.js'); }
+    catch { const s = await (await fetch('engine.js')).text(); await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([s], { type: 'text/javascript' }))); }
+    node = new AudioWorkletNode(ctx, 'looper', { outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit' });
+    node.port.onmessage = e => on[e.data.t]?.(e.data);
+    node.onprocessorerror = () => say('The audio engine stopped. Reload the page; finished tracks are saved.');
+    node.connect(ctx.destination);
+    post({ t: 'set', v: { prefix: uid() + '-' } });
+    sendLoop(); song.tracks.forEach(sendTrack); sendPrefs();
+    await ctx.resume();
+  })().catch(e => { engineP = null; say('Audio could not start: ' + e.message); throw e; });
+}
+const raw = id => ({ audio: { ...(id && { deviceId: { exact: id } }), echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 2 } } });
+async function openInput(id) {
+  try {
+    let s = await navigator.mediaDevices.getUserMedia(raw(id));
+    const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
+    if (!id && prefs.dev) {
+      const want = devs.find(d => d.label === prefs.dev);
+      if (want && want.label !== s.getAudioTracks()[0].label) { s.getTracks().forEach(t => t.stop()); s = await navigator.mediaDevices.getUserMedia(raw(want.deviceId)); }
+    }
+    stream?.getTracks().forEach(t => t.stop()); srcNode?.disconnect();
+    stream = s; const tr = s.getAudioTracks()[0]; devLabel = tr.label; prefs.dev = devLabel; ls.set('prefs', prefs);
+    chans = tr.getSettings().channelCount || 1;
+    await engine(); await ctx.resume();
+    srcNode = ctx.createMediaStreamSource(s); srcNode.connect(node);
+    const cur = tr.getSettings().deviceId;
+    $('dev').replaceChildren(...devs.map(d => new Option(d.label || 'Input', d.deviceId, false, d.deviceId === cur)));
+    $('chan').replaceChildren(...(chans > 1 ? [['0', 'Input 1, mono'], ['1', 'Input 2, mono'], ['s', 'Inputs 1 + 2, stereo']] : [['0', 'Input 1, mono']]).map(([v, n]) => new Option(n, v)));
+    if (chans < 2) prefs.chan = '0';
+    $('chan').value = prefs.chan;
+    tr.onended = () => { stream = null; say('The input was disconnected. Turn it on again to record.'); ui(); };
+    sendPrefs(); say('Input is on. Press R to record.');
+    // Output delay is only known once audio has run for a moment.
+    setTimeout(() => { sendPrefs(); ui(); }, 1200);
+  } catch (e) {
+    say(e.name === 'NotAllowedError' ? 'The browser did not allow the microphone. If you just allowed it, the page reloads and you can press Turn on input again. Otherwise open this page in Chrome.' : e.name === 'NotFoundError' ? 'No audio input was found.' : 'That input could not be opened: ' + e.message);
+  }
+  ui();
+}
+const peaksOf = (ch, len) => { const p = new Float32Array(BINS); for (const c of ch) for (let i = 0; i < Math.min(len, c.length); i++) { const b = i * BINS / len | 0, v = Math.abs(c[i]); if (v > p[b]) p[b] = v; } return p; };
+const peaks = new Map();
+function bake(c, len, end) { // same as the engine's
+  const full = end >= len;
+  for (let i = 0; i < XF && i < len; i++) { const f = i / XF; c[i] = c[i] * f + (full ? c[len + i] * (1 - f) : 0); if (!full && end - 1 - i >= 0) c[end - 1 - i] *= f; }
+}
+const on = {
+  st(d) {
+    const was = st.playing + '|' + st.take?.id + '|' + (st.take && st.n < st.take.start) + st.busy; st = d;
+    [0, 1].forEach(i => { const p = d.peaks[chans > 1 ? i : 0], m = $('m' + i), db = 20 * Math.log10(p + 1e-6); m.firstChild.style.transform = `scaleX(${Math.max(0, Math.min(1, (db + 60) / 60))})`; m.classList.toggle('hot', p > .97); });
+    if (was !== d.playing + '|' + d.take?.id + '|' + (d.take && d.n < d.take.start) + d.busy) ui();
+  },
+  take(d) { live.set(d.id, { ...d, parts: [], peaks: new Float32Array(BINS), src: srcName() }); ui(); },
+  chunk(d) { const l = live.get(d.id); if (!l) return; l.parts.push(d); if (song.len) d.ch.forEach(c => { for (let i = 0; i < c.length; i++) { const x = d.at + i; if (x < song.len) { const b = x * BINS / song.len | 0; l.peaks[b] = Math.max(l.peaks[b], Math.abs(c[i])); } } }); },
+  cancel(d) { live.delete(d.id); say('Take discarded.'); if (!locked()) sendLoop(); ui(); },
+  looped(d) {
+    song.len = d.len; let bars = 1; const bpm = b => b * song.beats * 60 * SR / d.len;
+    while (bpm(bars) < 80 && bars < 64) bars *= 2;
+    song.bars = bars; song.bpm = bpm(bars); sendLoop(); ui();
+    say(`Loop set: ${bars} ${bars === 1 ? 'bar' : 'bars'} at ${song.bpm.toFixed(1)} BPM. If that feels wrong, use ½× BPM or 2× BPM.`);
+  },
+  done(d) {
+    const l = live.get(d.id); if (!l) return; live.delete(d.id);
+    const ch = Array.from({ length: l.chans }, () => new Float32Array(d.len + XF));
+    for (const p of l.parts) p.ch.forEach((c, j) => ch[j].set(c.subarray(0, Math.max(0, ch[j].length - p.at)), p.at));
+    const out = ch.map(c => { bake(c, d.len, d.end); return c.slice(0, d.len); });
+    const nums = song.tracks.map(t => +(/^Track (\d+)$/.exec(t.name)?.[1] || 0));
+    const t = { id: d.id, name: 'Track ' + (Math.max(0, song.tracks.length, ...nums) + 1), src: l.src, vol: 1, mute: false, solo: false, nudge: 0 };
+    audio.set(t.id, out); song.tracks.push(t); past.push({ op: 'add', t }); future = [];
+    idb('audio', 'readwrite', o => o.put(out, t.id)).catch(storeFail); save(); sendMix(); render();
+    navigator.storage?.persist?.().catch(() => {});
+  },
+  calib(d) {
+    const N = d.tpl.length, W = d.gap - N, lags = [];
+    for (let k = 0; k < 5; k++) {
+      const base = d.first + k * d.gap; let best = 0, at = 0, sum = 0;
+      for (let x = 0; x < W; x++) { let s = 0; for (let i = 0; i < N; i++) s += d.buf[base + x + i] * d.tpl[i]; s = Math.abs(s); sum += s; if (s > best) { best = s; at = x; } }
+      if (best > 8 * sum / W && best > .002) lags.push(at);
+    }
+    lags.sort((a, b) => a - b); const mid = lags[lags.length >> 1];
+    const good = lags.filter(x => Math.abs(x - mid) < 48);
+    if (good.length < 3) say('The test sound did not come back clearly. Connect an output to the selected input, or hold the mic to the speaker, turn it up and try again.');
+    else { ls.set('lat:' + devLabel, { ms: +(mid / SR * 1000).toFixed(1), how: 'measured' }); sendPrefs(); say(`Timing measured: ${(mid / SR * 1000).toFixed(1)} ms. New takes will line up with what you hear.`); }
+    ui();
+  }
+};
+const srcName = () => prefs.chan === 's' ? 'Stereo, 1 + 2' : 'Mono, input ' + (+prefs.chan + 1);
+
+// ---- what a track sounds like: the recording as played, repeated to fill the song, then snapped.
+// Only the recording and these settings are stored; the rest is rebuilt from them.
+// t.fit is the length of one pass where that differs from the recording, after a tempo change or for an added file. The track is
+// stretched to it, always straight from the recording, or with t.asis cut or padded to it.
+const fits = new Map();
+function base(t) {
+  const a = audio.get(t.id); if (!t.fit || !a) return a;
+  const L = Math.floor(t.fit + 1e-6), n = a[0].length, was = fits.get(t.id); if (L === n) return a;
+  if (was && was.a === a && was.L === L && was.asis === !!t.asis) return was.ch;
+  const ch = t.asis ? a.map(c => { const o = new Float32Array(L); o.set(c.subarray(0, L)); if (n > L) for (let i = 0; i < XF; i++) o[L - 1 - i] *= i / XF; return o; }) : Warp.stretch(a, n, L, SR);
+  fits.set(t.id, { a, L, asis: !!t.asis, ch }); return ch;
+}
+const isFile = t => t.src.startsWith('File,');
+const reps = t => Math.max(1, Math.round(song.len / (t.fit || audio.get(t.id)?.[0].length || song.len)));
+const plays = (t, k) => !t.on || t.on[k] !== false;
+function repeated(t) {
+  const raw = base(t), n = reps(t); if (n === 1) return raw;
+  const L = raw[0].length;
+  return raw.map(c => {
+    const o = new Float32Array(song.len);
+    for (let k = 0; k < n; k++) if (plays(t, k)) {
+      const at = Math.floor(k * song.len / n); o.set(c.subarray(0, song.len - at), at);
+      // Repeats that touch run on seamlessly; one next to a rest gets a short fade.
+      const a = !plays(t, (k + n - 1) % n), b = !plays(t, (k + 1) % n);
+      if (!b && at + L < Math.floor((k + 1) * song.len / n)) o[at + L] = c[L - 1]; // lengths that do not divide evenly leave one sample
+      for (let i = 0; i < XF; i++) { if (a) o[at + i] *= i / XF; if (b) o[at + L - 1 - i] *= i / XF; }
+    }
+    return o;
+  });
+}
+// Deleted parts, t.cuts, are sorted [from, to] sample ranges of the unsnapped loop. The recording keeps them, so undo is exact.
+function tidy(list, len) { // clip, sort, and join ranges that touch
+  const out = [];
+  for (const [a, b] of list.map(([a, b]) => [Math.max(0, a), Math.min(len, b)]).filter(([a, b]) => b > a).sort((x, y) => x[0] - y[0])) {
+    const l = out.at(-1); if (l && a - l[1] <= 2 * XF) l[1] = Math.max(l[1], b); else out.push([a, b]);
+  }
+  return out;
+}
+// Moves a range through a snap. It may wrap past the end of the loop, which makes it two.
+function moved([a, b], marks, back) {
+  const len = song.len; if (!marks) return [[Math.round(a), Math.round(b)]]; if (b - a >= len) return [[0, len]];
+  const p = Warp.map(a, len, marks, back), q = Warp.map(b % len, len, marks, back);
+  return q > p ? [[p, q]] : [[p, len], [0, q]];
+}
+function silence(ch, cuts) {
+  const len = song.len, whole = cuts[0]?.[0] === 0 && cuts.at(-1)[1] === len;
+  return ch.map(c => {
+    const o = c.slice();
+    for (const [a, b] of cuts) {
+      const F = Math.min(XF, (b - a) >> 1); o.fill(0, a + F, b - F);
+      for (let i = 0; i < F; i++) { o[a + i] *= whole && !a ? 0 : 1 - i / F; o[b - 1 - i] *= whole && b === len ? 0 : 1 - i / F; }
+    }
+    return o;
+  });
+}
+const snapped = new Map();
+function warp(t) {
+  warped.delete(t.id); peaks.delete(t.id); const dry = repeated(t);
+  const w = t.snap ? Warp.snap(dry, song.len, SR, song.bars * song.beats * t.snap) : null; let ch = w ? w.ch : dry;
+  if (w) snapped.set(t.id, w.marks); else snapped.delete(t.id);
+  if (t.cuts?.length) ch = silence(ch, tidy(t.cuts.flatMap(c => moved(c, w?.marks)), song.len));
+  if (ch !== audio.get(t.id)) warped.set(t.id, ch); return w;
+}
+
+// ---- selecting part of a track, hearing it, deleting it
+let pick = null, heardSrc = null; // pick: { id, a, b, done } with a and b as fractions of the loop
+const hush = () => { try { heardSrc?.stop(); } catch {} heardSrc = null; };
+function unpick() { pick = null; hush(); document.querySelectorAll('.sel,.selbar').forEach(e => e.remove()); }
+const range = () => [Math.round(Math.min(pick.a, pick.b) * song.len), Math.round(Math.max(pick.a, pick.b) * song.len)];
+async function hear() {
+  const p = pick; hush(); if (!p || st.playing || busy()) return;
+  await engine(); await ctx.resume(); const t = song.tracks.find(t => t.id === p.id); if (pick !== p || !t || st.playing || busy()) return;
+  hush(); const [a, b] = range(), ch = heard(t).map(c => c.slice(a, b)), n = ch[0].length; if (!n) return;
+  for (const c of ch) for (let i = 0; i < XF && i < n / 2; i++) { c[i] *= i / XF; c[n - 1 - i] *= i / XF; }
+  const buf = ctx.createBuffer(ch.length, n, SR), g = ctx.createGain(); ch.forEach((c, i) => buf.copyToChannel(c, i)); g.gain.value = t.vol;
+  heardSrc = ctx.createBufferSource(); heardSrc.buffer = buf; heardSrc.connect(g).connect(ctx.destination); heardSrc.start();
+}
+function setCuts(t, cuts) { t.cuts = cuts?.length ? cuts : undefined; warp(t); sendTrack(t); save(); render(); }
+function cutPick() {
+  if (!pick?.done || busy()) return; const t = song.tracks.find(t => t.id === pick.id), r = range(); unpick(); if (!t) return;
+  const was = t.cuts, now = tidy([...(was || []), ...moved(r, snapped.get(t.id), true)], song.len);
+  past.push({ op: 'cut', t, was, now }); future = []; setCuts(t, now); say(`Deleted ${((r[1] - r[0]) / SR).toFixed(2)} seconds of ${t.name}. Undo brings it back.`);
+}
+function showPick(wv) {
+  const a = Math.min(pick.a, pick.b), b = Math.max(pick.a, pick.b), s = wv.querySelector('.sel') || wv.appendChild(el('div', { className: 'sel' }));
+  s.style.left = a * 100 + '%'; s.style.width = (b - a) * 100 + '%'; if (!pick.done) return;
+  const bar = wv.appendChild(el('div', { className: 'selbar' }, el('button', { className: 'cut x', textContent: 'Delete part', disabled: busy(), onclick: cutPick }), el('button', { textContent: 'Hear it', onclick: hear })));
+  if (a + b > 1) bar.style.right = (1 - b) * 100 + '%'; else bar.style.left = a * 100 + '%';
+}
+function selectable(cv, wv, t) {
+  const at = e => { const r = cv.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); }; let x0 = null;
+  cv.title = 'Drag to select a part';
+  cv.onpointerdown = e => { if (e.button) return; unpick(); x0 = e.clientX; cv.setPointerCapture(e.pointerId); pick = { id: t.id, a: at(e), b: at(e) }; };
+  cv.onpointermove = e => { if (x0 === null || pick?.id !== t.id) return; pick.b = at(e); showPick(wv); };
+  cv.onpointerup = e => { if (x0 === null) return; const far = Math.abs(e.clientX - x0) >= 4; x0 = null; if (!far || !pick || pick.a === at(e)) return unpick(); pick.b = at(e); pick.done = true; showPick(wv); hear(); };
+  cv.onpointercancel = () => { x0 = null; unpick(); };
+}
+function setReps(t, on) { t.on = on.every(Boolean) ? undefined : on; warp(t); sendTrack(t); save(); render(); }
+
+const canScale = k => song.len > 0 && !busy() && (k > 1 ? song.bars * 2 <= 64 && song.len * 2 <= 180 * SR : song.bars % 2 === 0 && song.tracks.every(t => reps(t) % 2 === 0));
+function scaleLen(k, keep, len) {
+  unpick(); const was = song.len;
+  song.tracks.forEach(t => {
+    if (keep?.has(t.id)) { [t.on, t.cuts] = keep.get(t.id); return; }
+    if (t.cuts) { const c = tidy(k > 1 ? [...t.cuts, ...t.cuts.map(([a, b]) => [a + was, b + was])] : t.cuts, was * k); t.cuts = c.length ? c : undefined; }
+    if (t.on) { const n = reps(t), now = Array.from({ length: n }, (_, i) => plays(t, i)), on = k > 1 ? [...now, ...now] : now.slice(0, n / 2); t.on = on.every(Boolean) ? undefined : on; }
+  });
+  song.len = len ?? Math.floor(song.len * k); song.bars *= k; if (song.home) song.home *= k; song.tracks.forEach(warp);
+  // Playback carries on: the audio must never be shorter than the loop the engine is reading.
+  if (k < 1) sendLoop(); song.tracks.forEach(sendTrack); if (k > 1) sendLoop();
+  save(); render();
+}
+const lenOp = k => ({ op: 'len', k, len: song.len, on: new Map(song.tracks.map(t => [t.id, [t.on, t.cuts]])) });
+function resize(k) {
+  if (!song.tracks.length) { if (song.mode === 'click') { song.bars *= k; relabel(); } return; }
+  if (!canScale(k)) return;
+  past.push(lenOp(k)); future = []; scaleLen(k);
+  say(k > 1 ? `Now ${song.bars} bars. Your tracks repeat to fill it; turn off Loop on any you want to hear once.` : `Now ${song.bars} ${song.bars === 1 ? 'bar' : 'bars'}.`);
+}
+
+// ---- tempo. song.home is the loop length at the original tempo, kept while the song plays at another one.
+function homeBpm() {
+  if (!song.home) return song.bpm; const b = song.bars * song.beats * 60 * SR / song.home, typed = +b.toFixed(1);
+  return song.mode === 'click' && Math.abs(b - typed) < .005 ? typed : b; // a set tempo was a round number before the loop became whole samples
+}
+let tempoJob = 0;
+async function setTempo(v) {
+  const job = ++tempoJob, s = song, from = song.len, home = Math.round(song.home || from), back = v.toFixed(1) === homeBpm().toFixed(1);
+  const len = back ? home : Math.round(song.bars * song.beats * 60 * SR / v), bpm = back ? homeBpm() : v;
+  if (len === from || busy()) return ui();
+  if (len > 180 * SR) { say('At that tempo the loop would be longer than 3 minutes.'); return ui(); }
+  say(`Changing the tempo to ${bpm.toFixed(1)} BPM…`);
+  // Stretch the tracks one at a time, so playback and the page keep going, then switch them all at once.
+  for (const t of song.tracks.slice()) {
+    await new Promise(r => setTimeout(r)); if (job !== tempoJob || song !== s || song.len !== from) return;
+    if (audio.has(t.id)) base({ ...t, fit: passLen(t, len / from) });
+  }
+  if (busy()) { say('The tempo was not changed because a recording started.'); return ui(); }
+  const op = { op: 'tempo', was: { len: from, bpm: song.bpm, home: song.home }, now: { len, bpm, home: len === home ? undefined : song.home || from } };
+  past.push(op); future = []; retime(op.now);
+}
+const whole = x => Math.abs(x - Math.round(x)) < 1e-3 ? Math.round(x) : x; // so going there and back leaves no rounding behind
+const passLen = (t, k) => whole((t.fit || audio.get(t.id)[0].length) * k);
+function retime(x) {
+  unpick(); const k = x.len / song.len;
+  for (const t of song.tracks) {
+    const f = passLen(t, k); t.fit = !isFile(t) && f === audio.get(t.id)[0].length ? undefined : f;
+    if (t.cuts) t.cuts = t.cuts.map(c => c.map(v => whole(v * k)));
+  }
+  Object.assign(song, x); song.tracks.forEach(t => { warp(t); sendTrack(t); }); sendLoop(true); save(); render();
+  $('bpm').value = +song.bpm.toFixed(1); say(song.home ? `Now ${song.bpm.toFixed(1)} BPM. Your recordings are unchanged; the original tempo was ${homeBpm().toFixed(1)}.` : `Back at the original ${song.bpm.toFixed(1)} BPM.`);
+}
+
+// ---- audio files as tracks
+const barsOf = n => { const b = song.bars / n; return b < 1 ? `1/${Math.round(1 / b)} bar` : `${+b.toFixed(2)} ${b === 1 ? 'bar' : 'bars'}`; };
+// How many passes of a file may fill the loop: whole bars, or shorter parts of at least a second.
+const splits = () => Array.from({ length: 64 }, (_, i) => i + 1).filter(n => song.bars % n === 0 || (n % song.bars === 0 && Math.log2(n / song.bars) % 1 === 0 && song.len / n >= SR));
+const pace = (n, L) => { const p = Math.round((n / L - 1) * 100); return p ? `, ${Math.abs(p)}% ${p > 0 ? 'faster' : 'slower'} at the same pitch` : ''; };
+const roomFor = n => splits().filter(k => song.len / k >= n - 1).pop() || 1;
+function setFit(t, v) {
+  const n = audio.get(t.id)[0].length, asis = v === 'o', k = asis ? roomFor(n) : +v, was = { fit: t.fit, asis: t.asis, on: t.on, cuts: t.cuts }, now = { fit: song.len / k, asis: asis || undefined, on: undefined, cuts: undefined };
+  unpick(); past.push({ op: 'fit', t, was, now }); future = []; reFit(t, now);
+  say(asis ? `${t.name} plays at its original speed.` : `${t.name} now fills ${barsOf(k)}${pace(n, now.fit)}.` + (was.cuts ? ' Its deleted parts are back; Undo returns to how it was.' : ''));
+}
+function reFit(t, x) { Object.assign(t, x); warp(t); sendTrack(t); save(); render(); }
+function aiffToWav(u) { // Chrome cannot open AIFF itself
+  const v = new DataView(u.buffer, u.byteOffset, u.byteLength), id = o => String.fromCharCode(...u.subarray(o, o + 4)); let C, N, b, sr, kind = 'NONE', at;
+  for (let o = 12; o + 8 <= u.length;) {
+    const n = v.getUint32(o + 4), q = o + 8;
+    if (id(o) === 'COMM') { C = v.getUint16(q); N = v.getUint32(q + 2); b = v.getUint16(q + 6); sr = v.getUint32(q + 10) * 2 ** ((v.getUint16(q + 8) & 0x7fff) - 16383 - 31); if (n >= 22) kind = id(q + 18); }
+    if (id(o) === 'SSND') at = q + 8 + v.getUint32(q);
+    o = q + n + (n & 1);
+  }
+  const B = Math.ceil(b / 8), le = kind === 'sowt', fl = /^fl32$/i.test(kind); if (!C || !at || !(fl || le || /^(NONE|twos|in24|in32)$/.test(kind)) || B < 1 || B > 4) throw Error('this kind of AIFF is not supported; save it as WAV');
+  N = Math.min(N, Math.floor((u.length - at) / B / C));
+  const w = new DataView(new ArrayBuffer(44 + N * C * 4)), s = (o, t) => [...t].forEach((c, i) => w.setUint8(o + i, c.charCodeAt(0)));
+  s(0, 'RIFF'); w.setUint32(4, 36 + N * C * 4, true); s(8, 'WAVEfmt '); w.setUint32(16, 16, true); w.setUint16(20, 3, true); w.setUint16(22, C, true); w.setUint32(24, sr, true); w.setUint32(28, sr * C * 4, true); w.setUint16(32, C * 4, true); w.setUint16(34, 32, true); s(36, 'data'); w.setUint32(40, N * C * 4, true);
+  for (let i = 0; i < N * C; i++) { const p = at + i * B; let x = 0; if (fl) x = v.getFloat32(p); else { for (let j = 0; j < B; j++) x |= u[p + (le ? B - 1 - j : j)] << (24 - 8 * j); x /= 2 ** 31; } w.setFloat32(44 + i * 4, x, true); }
+  return new Uint8Array(w.buffer);
+}
+// Loops often say how long they are: Acid WAVs and Apple Loops hold a beat count, and many file names hold the tempo.
+function loopInfo(u, name) {
+  const v = new DataView(u.buffer, u.byteOffset, u.byteLength), id = o => String.fromCharCode(...u.subarray(o, o + 4)), out = {}, le = u.length > 12 && id(0) === 'RIFF';
+  if (le || (u.length > 12 && id(0) === 'FORM')) for (let o = 12; o + 8 <= u.length;) {
+    const n = v.getUint32(o + 4, le), q = o + 8;
+    if (id(o) === 'acid' && q + 16 <= u.length) { out.shot = !!(v.getUint32(q, true) & 1); out.beats = v.getUint32(q + 12, true); }
+    if (id(o) === 'basc' && q + 8 <= u.length) out.beats = v.getUint32(q + 4);
+    o = q + n + (n & 1);
+  }
+  const m = /(?:^|[^\d.])(\d{2,3}(?:\.\d+)?)[ _-]*bpm/i.exec(name) || /bpm[ _-]*(\d{2,3}(?:\.\d+)?)(?!\d)/i.exec(name); if (m && +m[1] >= 40 && +m[1] <= 300) out.bpm = +m[1];
+  return out;
+}
+async function addFile(file) {
+  let u = new Uint8Array(await file.arrayBuffer()), b; const s = song, info = loopInfo(u, file.name);
+  if (u[0] === 0x46 && u[1] === 0x4f && u[2] === 0x52 && u[3] === 0x4d) u = aiffToWav(u);
+  try { b = await new OfflineAudioContext(2, 1, SR).decodeAudioData(u.buffer); } catch { throw Error('this browser cannot read that kind of audio. WAV, AIFF, MP3, M4A and FLAC work'); }
+  if (song !== s || busy()) throw Error('the song changed while it was loading. Try again');
+  let n = b.length, beats = 0; if (n < SR / 20) throw Error('it is too short');
+  if (info.beats && info.beats * 60 * SR / n >= 40 && info.beats * 60 * SR / n <= 300) beats = info.beats;
+  else if (info.bpm) { // a ringing tail after the last bar is not part of the loop
+    const bar = song.beats * 60 * SR / info.bpm, k = Math.round(n / bar), M = Math.round(k * bar);
+    if (k && n >= M * .97) { beats = k * song.beats; n = M; }
+  }
+  if (n > 180 * SR) throw Error('it is longer than 3 minutes');
+  const ch = Array.from({ length: Math.min(2, b.numberOfChannels) }, (_, c) => { const o = new Float32Array(n), x = b.getChannelData(c); o.set(x.subarray(0, n)); if (x.length > n) for (let i = 0; i < XF; i++) o[n - 1 - i] *= i / XF; return o; });
+  const name = file.name.replace(/\.[^.]+$/, '').replace(/_/g, ' ').trim().slice(0, 40) || 'Audio file';
+  const t = { id: uid(), name, src: 'File, ' + (ch.length > 1 ? 'stereo' : 'mono'), vol: 1, mute: false, solo: false, nudge: 0 }, grp = t.id; let note;
+  unpick(); future = [];
+  if (!locked() && song.mode === 'free') {
+    const tempo = k => k * song.beats * 60 * SR / n; let k = beats / song.beats; if (k % 1 || k < 1 || k > 64) { k = 1; while (tempo(k) < 80 && k < 64) k *= 2; }
+    song.len = n; song.bars = k; song.bpm = tempo(k); t.fit = n; note = `sets the loop: ${barsOf(1)} at ${song.bpm.toFixed(1)} BPM.` + (beats ? '' : ' If that feels wrong, use ½× BPM or 2× BPM.');
+  } else {
+    if (!locked()) sendLoop();
+    // The closest fit is the one that changes the speed least. A longer file can double the song.
+    const off = L => Math.abs(Math.log2(n / L)), can = splits().map(k => ({ k, L: song.len / k, grow: 1 }));
+    for (const m of [2, 4]) if (song.bars * m <= 64 && song.len * m <= 180 * SR) can.push({ k: 1, L: song.len * m, grow: m });
+    const best = can.reduce((a, c) => off(c.L) < off(a.L) - 1e-6 ? c : a);
+    if (info.shot || off(best.L) > Math.log2(1.5)) { const k = roomFor(n); t.fit = song.len / k; t.asis = true; note = n > song.len ? 'is much longer than the loop, so only its start is used, at its original speed.' : 'is kept at its original speed.'; }
+    else {
+      for (let m = best.grow; m > 1; m /= 2) { past.push({ ...lenOp(2), grp }); scaleLen(2); }
+      t.fit = song.len / best.k; note = `fits ${barsOf(best.k)}${pace(n, t.fit)}.` + (best.grow > 1 ? ` The song is now ${song.bars} bars and your other tracks repeat.` : '');
+    }
+  }
+  audio.set(t.id, ch); put(t); sendLoop(); past.push({ op: 'add', t, grp });
+  idb('audio', 'readwrite', o => o.put(ch, t.id)).catch(storeFail); save(); sendMix(); render(); return `${name} ${note}`;
+}
+let adding = false;
+async function addFiles(files) {
+  if (!files.length || adding) return; if (busy()) return say('Finish recording first, then add the file.');
+  adding = true; endTap(true); const out = [];
+  for (const f of files) { say(`Adding ${f.name}…`); await new Promise(r => setTimeout(r, 20)); try { out.push(await addFile(f)); } catch (e) { console.error(e); out.push(`Could not add ${f.name}: ${e.message}.`); } }
+  adding = false; say(out.length > 3 ? out.filter(x => x.startsWith('Could not')).join(' ') || `Added ${out.length} files.` : out.join(' '));
+}
+
+function setSnap(t, v) {
+  t.snap = v; const w = warp(t);
+  if (v && !w) { t.snap = 0; say(`No clear note starts near the beat in ${t.name}, so it is unchanged. Try a finer setting.`); }
+  else say(v ? `${t.name}: ${w.count} ${w.count === 1 ? 'note' : 'notes'} lined up, the furthest by ${Math.round(w.most)} ms. Set Snap to Off for the original.` : `${t.name} is back to how you played it.`);
+  sendTrack(t); save(); render();
+}
+
+// ---- actions
+async function record() {
+  hush();
+  endTap(true);
+  if (!stream) return openInput();
+  await engine(); await ctx.resume(); sendPrefs(); if (!live.size) sendLoop();
+  post({ t: 'rec', count: prefs.count });
+}
+async function play() {
+  hush();
+  endTap(true);
+  if (st.playing) return post({ t: 'stop' });
+  if (!song.len) return say('Press R to record a loop first, or choose Set tempo first to hear the click.');
+  await engine(); await ctx.resume(); post({ t: 'play', count: false });
+}
+function put(t, i) { song.tracks.splice(i ?? song.tracks.length, 0, t); warp(t); sendTrack(t); }
+function take(t) { const i = song.tracks.indexOf(t); song.tracks.splice(i, 1); post({ t: 'remove', id: t.id }); return i; }
+function step(from, to) {
+  const h = from.at(-1); if (!h) return; undo1(from, to);
+  while (h.grp && from.at(-1)?.grp === h.grp) undo1(from, to); // steps that were made together
+}
+function undo1(from, to) {
+  const h = from.pop(); to.push(h);
+  if (h.op === 'len') return from === past ? scaleLen(1 / h.k, h.on, h.len) : scaleLen(h.k);
+  unpick();
+  if (h.op === 'cut') { setCuts(h.t, from === past ? h.was : h.now); return say(from === past ? `Brought back the deleted part of ${h.t.name}.` : `Deleted that part of ${h.t.name} again.`); }
+  if (h.op === 'tempo') return retime(from === past ? h.was : h.now);
+  if (h.op === 'fit') { reFit(h.t, from === past ? h.was : h.now); return say(`${h.t.name} ${h.t.asis ? 'plays at its original speed' : 'fills ' + barsOf(reps(h.t))}.`); }
+  const adding = (h.op === 'add') === (from === future);
+  if (adding) { if (h.grid) Object.assign(song, h.grid); put(h.t, h.i); if (h.grid) sendLoop(); idb('audio', 'readwrite', o => o.put(audio.get(h.t.id), h.t.id)).catch(storeFail); }
+  else drop(h);
+  sendMix(); save(); render();
+}
+function drop(h) {
+  h.grid = { len: song.len, bars: song.bars, beats: song.beats, bpm: song.bpm, mode: song.mode, home: song.home }; h.i = take(h.t); if (pick?.id === h.t.id) unpick();
+  idb('audio', 'readwrite', o => o.delete(h.t.id)).catch(storeFail);
+  if (!locked()) { if (song.mode === 'free') post({ t: 'stop' }); setTimeout(() => { if (!locked()) { sendLoop(); ui(); } }, 60); }
+}
+async function openSong(s) {
+  unpick();
+  endTap(true); if (saveT) await flush();
+  post({ t: 'clear' }); live.clear(); past = []; future = []; audio = new Map(); warped.clear(); fits.clear(); peaks.clear(); song = s; ls.set('song', s.id);
+  for (const t of s.tracks.slice()) { const a = await idb('audio', 'readonly', o => o.get(t.id)).catch(() => null); if (a) audio.set(t.id, a); else s.tracks.splice(s.tracks.indexOf(t), 1); }
+  sendLoop(); s.tracks.forEach(t => { warp(t); sendTrack(t); }); $('name').value = s.name; render(); listSongs();
+}
+async function listSongs() {
+  const all = (await idb('songs', 'readonly', o => o.getAll()).catch(() => []) || []).sort((a, b) => b.updated - a.updated);
+  if (!all.some(s => s.id === song.id)) all.unshift(song);
+  $('songs').replaceChildren(...all.map(s => new Option(s.id === song.id ? song.name : s.name, s.id, false, s.id === song.id))); return all;
+}
+const busy = () => live.size > 0 || st.busy;
+
+// ---- export
+function wav(ch) { // 24-bit, or 32-bit float when anything peaks over full scale, so nothing is clipped
+  const n = ch[0].length, C = ch.length, float = ch.some(c => c.some(x => x > 1 || x < -1)), B = float ? 4 : 3;
+  const v = new DataView(new ArrayBuffer(44 + n * C * B)), s = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  s(0, 'RIFF'); v.setUint32(4, 36 + n * C * B, true); s(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, float ? 3 : 1, true); v.setUint16(22, C, true); v.setUint32(24, SR, true); v.setUint32(28, SR * C * B, true); v.setUint16(32, C * B, true); v.setUint16(34, B * 8, true); s(36, 'data'); v.setUint32(40, n * C * B, true);
+  let o = 44; for (let i = 0; i < n; i++) for (const c of ch) { if (float) v.setFloat32(o, c[i], true); else { const x = Math.round(c[i] * 8388607); v.setInt16(o, x & 0xffff, true); v.setInt8(o + 2, x >> 16); } o += B; }
+  return new Uint8Array(v.buffer);
+}
+const crcT = Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n; });
+function zip(files) {
+  const out = [], dir = []; let at = 0, dirLen = 0;
+  for (const [name, data] of files) {
+    const nm = new TextEncoder().encode(name); let c = ~0; for (const b of data) c = crcT[(c ^ b) & 255] ^ (c >>> 8); c = ~c >>> 0;
+    const h = (sig, len) => { const v = new DataView(new ArrayBuffer(len)), o = sig === 0x02014b50 ? 2 : 0; v.setUint32(0, sig, true); if (o) { v.setUint16(4, 0x314, true); v.setUint32(38, 0o100644 * 65536, true); } v.setUint16(4 + o, 20, true); v.setUint16(6 + o, 0x800, true); v.setUint16(12 + o, 0x21, true); v.setUint32(14 + o, c, true); v.setUint32(18 + o, data.length, true); v.setUint32(22 + o, data.length, true); v.setUint16(26 + o, nm.length, true); return v; };
+    out.push(h(0x04034b50, 30), nm, data); const d = h(0x02014b50, 46); d.setUint32(42, at, true); dir.push(d, nm); at += 30 + nm.length + data.length; dirLen += 46 + nm.length;
+  }
+  const e = new DataView(new ArrayBuffer(22)); e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, dirLen, true); e.setUint32(16, at, true);
+  return new Blob([...out, ...dir, e], { type: 'application/zip' });
+}
+const nudged = t => { const k = Math.round(t.nudge * SR / 1000), n = song.len; return heard(t).map(c => k ? Float32Array.from(c, (_, i) => c[((i - k) % n + n) % n]) : c); };
+const safe = s => s.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'loop';
+async function exportWavs(only) {
+  const tag = `${safe(song.name)} ${song.bpm.toFixed(1)}bpm`, list = only ? [only] : song.tracks;
+  const files = list.map(t => [`${tag}/${String(song.tracks.indexOf(t) + 1).padStart(2, '0')} ${safe(t.name)}.wav`, wav(nudged(t))]);
+  if (!only) {
+    const m = [new Float32Array(song.len), new Float32Array(song.len)]; let pk = 1;
+    for (const t of song.tracks) { const g = gain(t), c = nudged(t); if (g) m.forEach((o, j) => { const s = c[j] || c[0]; for (let i = 0; i < o.length; i++) o[i] += s[i] * g; }); }
+    for (const o of m) for (const v of o) pk = Math.max(pk, Math.abs(v)); if (pk > 1) for (const o of m) for (let i = 0; i < o.length; i++) o[i] /= pk;
+    files.push([`${tag}/Mix.wav`, wav(m)]);
+    // song.json points at each track's recording as played. Where the exported track differs from it, the original goes in too.
+    const tracks = song.tracks.map((t, i) => {
+      let file = files[i][0].slice(tag.length + 1);
+      if (warped.has(t.id) || Math.round(t.nudge * SR / 1000)) { file = 'Original takes/' + file; files.push([`${tag}/${file}`, wav(audio.get(t.id))]); }
+      const { name, src, vol, mute, solo, nudge, snap = 0, on, cuts, fit, asis } = t; return { name, src, vol, mute, solo, nudge, snap, on, cuts, fit, asis, len: audio.get(t.id)[0].length, file };
+    });
+    const { name, mode, bpm, bars, beats, len, home } = song;
+    files.push([`${tag}/song.json`, new TextEncoder().encode(JSON.stringify({ app: 'loop-recorder', version: 1, sampleRate: SR, name, mode, bpm, bars, beats, len, home, tracks }, null, 2))]);
+  }
+  const data = zip(files), filename = (only ? `${tag} ${safe(only.name)}` : tag) + '.zip';
+  try {
+    if (window.claude?.use) { const d = await window.claude.use('downloads'); if (!d) throw { message: 'Downloads are not available in this view.' }; await d.save({ filename, data }); }
+    else { const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = filename; a.click(); }
+    say('Exported ' + filename);
+  } catch (e) { say(e.code === 'declined' ? 'Export cancelled.' : 'Export failed: ' + (e.message || e.code)); }
+}
+
+// ---- tap tempo: Space taps while a run of taps is going, and plays again once it ends
+let taps = [], tapT = 0;
+function endTap(quiet) {
+  if (!tapT) return; clearTimeout(tapT); tapT = 0;
+  if (!quiet) say(taps.length > 1 ? `Tempo set to ${song.bpm} BPM. Space plays again.` : 'Tap at least twice to set a tempo. Space plays again.');
+  taps = []; ui();
+}
+function tap(at) {
+  if (locked() || st.playing) return;
+  if (taps.length && at - taps[taps.length - 1] > 2000) taps = [];
+  taps.push(at); if (taps.length > 9) taps.shift();
+  clearTimeout(tapT); tapT = setTimeout(endTap, taps.length > 1 ? 2000 : 4000);
+  if (song.mode !== 'click') mode('click');
+  if (taps.length > 1) { song.bpm = Math.max(30, Math.min(300, Math.round(60000 * (taps.length - 1) / (taps[taps.length - 1] - taps[0])))); relabel(); say(`${song.bpm} BPM. Keep tapping to refine it.`); }
+  else { say('Keep tapping, here or with Space.'); ui(); }
+}
+
+// ---- import: reads our zips, and the same folder zipped again by Finder or anything else
+async function unzip(buf) {
+  const v = new DataView(buf), u = new Uint8Array(buf); let e = buf.byteLength - 22;
+  while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw Error('it is not a zip file');
+  const out = new Map(); let o = v.getUint32(e + 16, true);
+  for (let i = v.getUint16(e + 10, true); i > 0; i--) {
+    if (v.getUint32(o, true) !== 0x02014b50) throw Error('the zip is damaged');
+    const how = v.getUint16(o + 10, true), crc = v.getUint32(o + 16, true), size = v.getUint32(o + 20, true), full = v.getUint32(o + 24, true), nl = v.getUint16(o + 28, true), at = v.getUint32(o + 42, true);
+    const name = new TextDecoder().decode(u.subarray(o + 46, o + 46 + nl)).normalize('NFC');
+    out.set(name, async () => {
+      if (full > 12e7) throw Error('a file in it is too large');
+      const from = at + 30 + v.getUint16(at + 26, true) + v.getUint16(at + 28, true), part = u.subarray(from, from + size);
+      if (how !== 0 && how !== 8) throw Error('it uses a kind of compression this page cannot read');
+      const d = how ? new Uint8Array(await new Response(new Blob([part]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()) : part.slice();
+      let c = ~0; for (const b of d) c = crcT[(c ^ b) & 255] ^ (c >>> 8);
+      if (~c >>> 0 !== crc) throw Error('the zip is damaged'); return d;
+    });
+    o += 46 + nl + v.getUint16(o + 30, true) + v.getUint16(o + 32, true);
+  }
+  return out;
+}
+function unwav(u, len) {
+  const v = new DataView(u.buffer, u.byteOffset, u.byteLength), bad = Error('one of its WAVs cannot be read'); if (u.length < 12 || v.getUint32(8) !== 0x57415645) throw bad;
+  let f, o = 12; while (o + 8 <= u.length) {
+    const id = v.getUint32(o), n = v.getUint32(o + 4, true), q = o + 8;
+    if (id === 0x666d7420) f = { kind: v.getUint16(q, true) === 0xfffe ? v.getUint16(q + 24, true) : v.getUint16(q, true), C: v.getUint16(q + 2, true), sr: v.getUint32(q + 4, true), b: v.getUint16(q + 14, true) / 8 };
+    if (id === 0x64617461) {
+      if (!f || f.C < 1 || f.C > 2) throw bad; if (f.sr !== SR) throw Error('its WAVs are not at 48 kHz');
+      const get = f.kind === 3 && f.b === 4 ? p => v.getFloat32(p, true) : f.kind === 1 && f.b === 3 ? p => (v.getInt8(p + 2) * 65536 + v.getUint16(p, true)) / 8388607 : f.kind === 1 && f.b === 2 ? p => v.getInt16(p, true) / 32768 : null; if (!get) throw bad;
+      const N = Math.min(len, Math.floor(Math.min(n, u.length - q) / f.b / f.C));
+      return Array.from({ length: f.C }, (_, c) => { const a = new Float32Array(len); for (let i = 0; i < N; i++) a[i] = get(q + (i * f.C + c) * f.b) || 0; return a; });
+    }
+    o = q + n + (n & 1);
+  }
+  throw bad;
+}
+async function importZip(file) {
+  if (busy()) return; say(`Importing ${file.name}`);
+  try {
+    const z = await unzip(await file.arrayBuffer()), at = [...z.keys()].find(k => /(^|\/)song\.json$/.test(k) && !k.startsWith('__MACOSX'));
+    if (!at) throw Error('it has no song.json. Zips exported before Import was added only hold WAVs');
+    let j; try { j = JSON.parse(new TextDecoder().decode(await z.get(at)())); } catch { throw Error('its song.json cannot be read'); }
+    if (j?.app !== 'loop-recorder' || !Array.isArray(j.tracks)) throw Error('its song.json is not from this app');
+    if (j.version > 1) throw Error('it was made by a newer version of this page');
+    const num = (x, lo, hi, d) => Number.isFinite(x) ? Math.max(lo, Math.min(hi, x)) : d, text = (x, n, d) => (typeof x === 'string' && x.trim().slice(0, n)) || d;
+    const len = Math.round(num(j.len, 0, 180 * SR, 0)); if (len < SR / 10 || !j.tracks.length) throw Error('it has no tracks');
+    const s = { ...fresh(), name: text(j.name, 60, 'Imported song'), mode: j.mode === 'click' ? 'click' : 'free', bars: Math.round(num(j.bars, 1, 64, 4)), beats: Math.round(num(j.beats, 1, 12, 4)), len };
+    s.bpm = num(j.bpm, 1, 10000, s.bars * s.beats * 60 * SR / len);
+    if (Number.isFinite(j.home) && j.home >= SR / 10 && j.home <= 180 * SR) s.home = j.home;
+    const dir = at.slice(0, -9), sound = new Map();
+    for (const [i, t] of j.tracks.entries()) {
+      const F = len / t?.fit, fit = Number.isFinite(F) && F > .99 && Math.abs(F - Math.round(F)) < .01 ? t.fit : 0;
+      const L = Math.round(num(t?.len, 1, fit ? 180 * SR : len, len)), n = fit ? Math.round(F) : len / L, get = z.get((dir + t?.file).normalize('NFC'));
+      if (!Number.isInteger(n) || n > 64) throw Error('its track lengths do not fit the loop'); if (!get) throw Error(`${text(t?.file, 80, 'a track')} is missing`);
+      const id = uid(), on = Array.isArray(t.on) && n > 1 ? Array.from({ length: n }, (_, k) => t.on[k] !== false) : undefined;
+      const cuts = Array.isArray(t.cuts) ? tidy(t.cuts.filter(c => Array.isArray(c) && c.length === 2 && c.every(Number.isFinite)), len) : [];
+      sound.set(id, unwav(await get(), L));
+      s.tracks.push({ id, name: text(t.name, 40, 'Track ' + (i + 1)), src: text(t.src, 40, 'Imported'), vol: num(t.vol, 0, 1.5, 1), mute: t.mute === true, solo: t.solo === true, nudge: num(t.nudge, -200, 200, 0), snap: [1, 2, 4].includes(t.snap) ? t.snap : 0, ...(on && !on.every(Boolean) && { on }), ...(cuts.length && { cuts }), ...(fit && { fit, ...(t.asis === true && { asis: true }) }) });
+    }
+    if ((await listSongs()).some(x => x.name === s.name)) s.name = s.name.slice(0, 49) + ' (imported)';
+    try {
+      await idb('audio', 'readwrite', o => { for (const [id, c] of sound) o.put(c, id); }); await idb('songs', 'readwrite', o => o.put(s));
+    } catch (e) { console.error(e); throw Error('this browser could not save it, perhaps because it is out of space'); }
+    await openSong(s); say(`Imported ${s.name}, ${s.tracks.length} ${s.tracks.length === 1 ? 'track' : 'tracks'}.`);
+  } catch (e) { console.error(e); say(`Could not import ${file.name}: ${e.message}.`); }
+}
+
+// ---- interface
+const hue = i => ['#17150f', '#0b5bb5', '#7a2a86', '#a0337a', '#0c6b52', '#8a4a00'][i % 6];
+function ui() {
+  const t = st.take, armed = t && st.n < t.start, recing = t && !armed, free = song.mode === 'free';
+  $('rec').textContent = !stream ? 'Turn on input' : armed ? 'Get ready' : recing ? (song.len ? 'Finish take' : 'Close loop') : song.tracks.length ? 'Overdub' : 'Record';
+  $('rec').classList.toggle('live', !!t);
+  $('play').textContent = st.playing ? 'Stop' : 'Play'; $('play').disabled = !song.len && !st.playing;
+  $('undo').disabled = !past.length || busy(); $('redo').disabled = !future.length || busy();
+  for (const k of ['click', 'count', 'stack']) $(k).setAttribute('aria-pressed', prefs[k]);
+  $('mFree').setAttribute('aria-pressed', free); $('mClick').setAttribute('aria-pressed', !free);
+  const lock = locked(); $('mFree').disabled = $('mClick').disabled = lock || st.playing;
+  const has = !free || song.len > 0;
+  for (const k of ['bpm', 'bars']) if (document.activeElement !== $(k)) $(k).value = has ? (k === 'bpm' ? +song.bpm.toFixed(1) : song.bars) : '';
+  if (document.activeElement !== $('beats')) $('beats').value = song.beats;
+  $('bpm').disabled = lock ? !song.tracks.length || busy() : free || st.playing;
+  $('home').hidden = !song.home; $('home').disabled = busy(); $('home').textContent = `Back to ${homeBpm().toFixed(1)} BPM`;
+  $('bars').disabled = free ? !song.len || busy() : lock || st.playing; $('beats').disabled = (lock && !free) || busy() || (!lock && st.playing);
+  $('tap').disabled = lock || st.playing; $('tap').textContent = tapT ? 'Tap ' + taps.length : 'Tap'; $('tap').classList.toggle('on', !!tapT);
+  const bare = !song.tracks.length && !free && !lock && !st.playing;
+  $('longer').disabled = bare ? song.bars > 32 : !song.tracks.length || !canScale(2); $('shorter').disabled = bare ? song.bars % 2 > 0 : !song.tracks.length || !canScale(.5);
+  $('half').disabled = !has || busy() || (!free && (lock || st.playing)) || (free && song.bars % 2 > 0); $('dbl').disabled = !has || busy() || (!free && (lock || st.playing));
+  $('tempoNote').textContent = !has ? 'Your first take sets the length, and the tempo is worked out from it.' : `${(song.len / SR).toFixed(2)} second loop.` + (lock ? ' Type a new BPM to speed up or slow down every track; the pitch stays the same.' + (free ? ' Bars, ½× and 2× only relabel the tempo.' : '') : '');
+  $('on').hidden = !!stream; $('dev').disabled = $('chan').disabled = !stream || busy(); $('mon').disabled = !stream;
+  $('m1').hidden = chans < 2; $('cal').disabled = !stream || st.playing || busy(); $('lat').disabled = !stream || busy();
+  const l = latInfo(); if (document.activeElement !== $('lat')) $('lat').value = stream ? l.ms.toFixed(1) : '';
+  $('latNote').textContent = !stream ? 'Lines overdubs up with what you hear.' : l.how === 'measured' ? 'Measured for this input. Measure again if takes drift.' : l.how === 'manual' ? 'Set by hand.' : 'Only an estimate. To measure, cable an output to this input, or hold the mic to the speaker. It plays five short chirps.';
+  $('export').disabled = !song.tracks.length || busy(); $('songs').disabled = $('new').disabled = $('del').disabled = $('import').disabled = $('add').disabled = busy();
+  document.querySelectorAll('.t .x').forEach(b => { b.disabled = busy(); });
+  for (const [k, id] of [['mute', 'allMute'], ['solo', 'allSolo']]) {
+    const b = $(id), n = song.tracks.filter(t => t[k]).length, h = n ? [] : held(k);
+    b.disabled = !n && !h.length; b.classList.toggle('on', n > 0); b.textContent = h.length ? (k === 'mute' ? 'Mute again' : 'Solo again') : `Un${k} all`;
+    b.title = h.length ? `${k === 'mute' ? 'Mute' : 'Solo'} ${h.map(t => t.name).join(', ')}` : '';
+  }
+  $('empty').hidden = song.tracks.length > 0; dirty = true;
+}
+function wave(c, p, color) {
+  const w = c.clientWidth, h = c.clientHeight, r = devicePixelRatio || 1; if (!w) return; c.width = w * r; c.height = h * r; const g = c.getContext('2d'); g.scale(r, r); g.fillStyle = color;
+  const mx = Math.max(.05, ...p); for (let i = 0; i < BINS; i++) { const a = Math.max(1, p[i] / mx * h); g.fillRect(i * w / BINS, (h - a) / 2, Math.max(.8, w / BINS - .4), a); }
+}
+const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const lanes = new ResizeObserver(es => { for (const e of es) e.target.draw?.(); });
+function render() {
+  const anyReps = song.tracks.some(t => reps(t) > 1);
+  lanes.disconnect();
+  $('tracks').replaceChildren(...song.tracks.map((t, i) => {
+    if (!peaks.has(t.id)) peaks.set(t.id, peaksOf(heard(t), song.len));
+    const tog = (k, L) => { const b = el('button', { className: k, textContent: L, title: k === 'mute' ? 'Mute' : 'Solo', onclick() { flip(t, k); document.querySelectorAll('.t')[i]?.querySelector('.' + k).focus({ focusVisible: false }); } }); b.setAttribute('aria-pressed', t[k]); b.setAttribute('aria-label', (k === 'mute' ? 'Mute ' : 'Solo ') + t.name); return b; };
+    const cv = el('canvas', {}); cv.draw = () => wave(cv, peaks.get(t.id), getComputedStyle(cv).color); lanes.observe(cv);
+    const vol = el('input', { type: 'range', min: 0, max: 1.5, step: .01, value: t.vol, oninput() { t.vol = +this.value; sendMix(); save(); } }); vol.setAttribute('aria-label', 'Volume, ' + t.name);
+    const nm = el('input', { className: 'nm', defaultValue: t.name, title: 'Rename track', onfocus() { this.select(); }, maxLength: 40, onchange() { t.name = this.value.trim() || t.name; this.value = this.defaultValue = t.name; save(); render(); } }); nm.setAttribute('aria-label', 'Track name');
+    const pen = el('button', { title: 'Rename track', ariaLabel: 'Rename ' + t.name, onclick() { nm.focus(); } });
+    pen.innerHTML = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M2 14l1-4 8-8 3 3-8 8z"/></svg>';
+    const nud = el('input', { type: 'number', step: 1, min: -200, max: 200, value: t.nudge, onchange() { t.nudge = Math.max(-200, Math.min(200, +this.value || 0)); this.value = t.nudge; sendMix(); save(); } });
+    const n = reps(t), cells = Array.from({ length: n }, (_, k) => plays(t, k)), per = song.bars / n, wv = el('div', { className: 'wv' }, cv), lane = el('div', { className: 'lane' }, wv);
+    selectable(cv, wv, t); if (pick?.done && pick.id === t.id) showPick(wv);
+    if (n > 1) lane.append(el('div', { className: 'reps' }, ...cells.map((v, k) => {
+      const name = per % 1 ? String(k + 1) : per === 1 ? String(k + 1) : `${k * per + 1}–${(k + 1) * per}`, b = el('button', { className: 'x', textContent: name, title: (per % 1 ? 'Repeat ' : per === 1 ? 'Bar ' : 'Bars ') + name + (v ? ': plays' : ': rests'), onclick() { setReps(t, cells.map((c, j) => j === k ? !c : c)); } });
+      b.setAttribute('aria-pressed', v); b.setAttribute('aria-label', `${t.name}, ${b.title}`); return b;
+    })));
+    const ms = el('div', { className: 'ms' }, tog('mute', 'M'), tog('solo', 'S'));
+    if (anyReps) { const all = cells.every(Boolean), b = el('button', { className: n > 1 ? 'x loop' : 'loop', textContent: 'Loop', disabled: n < 2, title: n < 2 ? 'Already fills the whole loop' : all ? 'Play once, then rest' : 'Repeat to fill the loop', onclick() { setReps(t, cells.map((_, k) => all ? k === 0 : true)); } }); b.setAttribute('aria-pressed', all); b.setAttribute('aria-label', 'Loop ' + t.name); ms.append(b); }
+    const snap = el('select', { className: 'x', onchange() { setSnap(t, +this.value); } }, ...[['Off', 0], ['Beats', 1], ['8ths', 2], ['16ths', 4]].map(([n, v]) => new Option(n, v, false, v === (t.snap || 0))));
+    let from = el('small', { textContent: t.src });
+    if (t.fit && isFile(t)) {
+      const N = audio.get(t.id)[0].length, list = [...new Set([...splits().filter(k => N * k / song.len > .25 && N * k / song.len < 4), ...(t.asis ? [] : [n])])].sort((a, b) => b - a);
+      const f = el('select', { className: 'x', title: 'How long one pass of this file is', onchange() { setFit(t, this.value); } }, ...list.map(k => new Option('Fit to ' + barsOf(k), k, false, !t.asis && k === n)), new Option('Original speed', 'o', false, !!t.asis));
+      f.setAttribute('aria-label', 'Length of ' + t.name); from.append(f);
+    }
+    return el('div', { className: 't' + (gain(t) ? '' : ' off') }, el('div', {}, el('div', { className: 'nmr' }, nm, pen), from), lane, ms, vol, el('label', { textContent: 'Snap' }, snap), el('label', { textContent: 'Nudge, ms' }, nud),
+      el('div', { className: 'ms' }, el('button', { textContent: '↓', title: 'Export this track', ariaLabel: 'Export ' + t.name, className: 'x', onclick: () => exportWavs(t) }), el('button', { textContent: '×', title: 'Delete track (you can undo)', ariaLabel: 'Delete ' + t.name, className: 'x', onclick() { const h = { op: 'del', t }; drop(h); past.push(h); future = []; sendMix(); save(); render(); say(t.name + ' deleted. Undo brings it back.'); } })));
+  })); ui();
+}
+const back = document.createElement('canvas');
+function ringBase(S, r) {
+  back.width = back.height = S * r; const g = back.getContext('2d'); g.scale(r, r); g.translate(S / 2, S / 2);
+  const R0 = S * .24, R1 = S * .485, n = Math.max(3, song.tracks.length + 1), H = (R1 - R0) / n;
+  song.tracks.forEach((t, i) => bars(g, peaks.get(t.id), R0 + H * (i + .5), H, hue(i), gain(t) ? 1 : .2, Math.round(t.nudge * SR / 1000) / (song.len || 1)));
+  const N = song.len ? song.bars * song.beats : 16; g.strokeStyle = '#17150f';
+  for (let i = 0; i < N; i++) { const a = i / N * 2 * Math.PI - Math.PI / 2, big = i % (song.len ? song.beats : 4) === 0; g.lineWidth = big ? 4 : 1.5; g.beginPath(); g.moveTo(Math.cos(a) * R0 * .87, Math.sin(a) * R0 * .87); g.lineTo(Math.cos(a) * R0 * (big ? .97 : .93), Math.sin(a) * R0 * (big ? .97 : .93)); g.stroke(); }
+  return { R0, R1, H };
+}
+function bars(g, p, rad, H, color, alpha, turn = 0) {
+  if (!p) return; const mx = Math.max(.05, ...p); g.globalAlpha = alpha; g.strokeStyle = color; g.lineWidth = Math.max(1, rad * 2 * Math.PI / BINS * .75); g.beginPath();
+  for (let i = 0; i < BINS; i++) { const a = (i / BINS + turn) * 2 * Math.PI - Math.PI / 2, h = Math.max(.6, p[i] / mx * H * .45), c = Math.cos(a), s = Math.sin(a); g.moveTo(c * (rad - h), s * (rad - h)); g.lineTo(c * (rad + h), s * (rad + h)); }
+  g.stroke(); g.globalAlpha = 1;
+}
+let geo, lastS;
+function frame() {
+  requestAnimationFrame(frame);
+  const c = $('ring'), S = c.clientWidth, r = devicePixelRatio || 1; if (!S) return;
+  if (dirty || S !== lastS) { geo = ringBase(S, r); lastS = S; dirty = false; } else if (!st.playing && !st.take) return;
+  if (c.width !== S * r) c.width = c.height = S * r;
+  const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.drawImage(back, 0, 0); g.setTransform(r, 0, 0, r, S * r / 2, S * r / 2);
+  const { R0, R1, H } = geo, t = st.take, armed = t && st.n < t.start, pos = st.n - st.t0; let big = song.len ? '1.1' : 'Ready', small = song.len ? `${song.bpm.toFixed(1)} BPM` : 'free';
+  if (t && !armed) { const l = live.get(t.id); if (l && song.len) bars(g, l.peaks, R0 + H * (song.tracks.length + .5), H, '#d3170f', 1); }
+  if (st.playing && song.len) {
+    const beat = song.len / (song.bars * song.beats);
+    if (pos < 0) { big = String(Math.ceil(-pos / beat)); small = 'count-in'; }
+    else {
+      const f = (pos % song.len) / song.len, a = f * 2 * Math.PI - Math.PI / 2, b = Math.floor(f * song.bars * song.beats); big = `${Math.floor(b / song.beats) + 1}.${b % song.beats + 1}`;
+      g.strokeStyle = t && !armed ? '#d3170f' : '#17150f'; g.lineWidth = 4; g.beginPath(); g.moveTo(Math.cos(a) * R0 * .85, Math.sin(a) * R0 * .85); g.lineTo(Math.cos(a) * R1, Math.sin(a) * R1); g.stroke();
+      if (armed) small = 'records at the top'; else if (t) small = 'recording';
+    }
+  } else if (t) { big = ((st.n - t.start) / SR).toFixed(1) + ' s'; small = 'recording'; g.strokeStyle = '#d3170f'; g.lineWidth = 8 + 60 * Math.min(1, Math.max(...st.peaks)); g.beginPath(); g.arc(0, 0, (R0 + R1) / 2, 0, 7); g.stroke(); }
+  g.fillStyle = '#17150f'; g.textAlign = 'center'; g.font = `800 ${S * .1}px Archivo,sans-serif`; g.fillText(big, 0, S * .025); g.font = `600 ${Math.max(13, S * .032)}px Archivo,sans-serif`; g.fillText(small, 0, S * .085);
+}
+
+// ---- wiring
+$('rec').onclick = record; $('play').onclick = play; $('on').onclick = () => openInput();
+$('undo').onclick = () => step(past, future); $('redo').onclick = () => step(future, past);
+for (const k of ['click', 'count', 'stack']) $(k).onclick = () => { prefs[k] = !prefs[k]; ls.set('prefs', prefs); sendPrefs(); ui(); if (k === 'stack' && prefs.stack) say('Recording will keep going, with a new track for every pass, until you finish.'); };
+const mode = m => { song.mode = m; ls.set('mode', m); sendLoop(); if (song.updated !== song.created) save(); ui(); };
+$('mFree').onclick = () => mode('free'); $('mClick').onclick = () => mode('click');
+const relabel = () => { if (song.mode === 'free' && song.len) song.bpm = song.bars * song.beats * 60 * SR / song.len; sendLoop(); const sn = song.tracks.filter(t => t.snap); sn.forEach(t => { warp(t); sendTrack(t); }); save(); sn.length ? render() : ui(); };
+const num = (id, lo, hi, int) => { $(id).onchange = () => { let v = Math.max(lo, Math.min(hi, +$(id).value || song[id])); song[id] = int ? Math.round(v) : v; relabel(); $(id).value = +song[id].toFixed(1); }; };
+num('bpm', 30, 300); const presetBpm = $('bpm').onchange;
+$('bpm').onchange = () => { if (!song.tracks.length) return presetBpm(); const v = +$('bpm').value, h = homeBpm(); if (v) setTempo(v.toFixed(1) === h.toFixed(1) ? v : Math.max(30, Math.min(300, v))); else $('bpm').value = +song.bpm.toFixed(1); };
+$('home').onclick = () => setTempo(homeBpm());
+num('bars', 1, 64, true); num('beats', 1, 12, true);
+const scale = k => { if (song.mode === 'free') song.bars = Math.max(1, Math.min(64, song.bars * k)); else song.bpm = Math.max(30, Math.min(300, song.bpm * k)); relabel(); };
+$('half').onclick = () => scale(.5); $('dbl').onclick = () => scale(2); $('longer').onclick = () => resize(2); $('shorter').onclick = () => resize(.5);
+// Tap on press, not release, so the timing is the player's. Enter on the focused button arrives as a click with detail 0.
+$('tap').onpointerdown = e => { if (e.button === 0) tap(e.timeStamp); }; $('tap').onclick = e => { if (!e.detail) tap(e.timeStamp); };
+$('dev').onchange = () => openInput($('dev').value); $('chan').onchange = () => { prefs.chan = $('chan').value; ls.set('prefs', prefs); sendPrefs(); };
+$('lat').onchange = () => { const v = $('lat').value; ls.set('lat:' + devLabel, v === '' ? null : { ms: Math.max(0, Math.min(500, +v)), how: 'manual' }); sendPrefs(); ui(); };
+$('cal').onclick = async () => { await ctx.resume(); sendPrefs(); say('Measuring. Five short chirps.'); post({ t: 'calibrate' }); };
+$('mon').onclick = () => { $('mon').setAttribute('aria-pressed', $('mon').getAttribute('aria-pressed') !== 'true'); sendPrefs(); };
+$('name').onchange = () => { song.name = $('name').value.trim() || 'New idea'; $('name').value = song.name; save(); };
+$('new').onclick = () => openSong(fresh()).then(() => say('New song. Press R to record.'));
+$('songs').onchange = async () => { const id = $('songs').value, s = (await listSongs()).find(s => s.id === id); if (s) openSong(s); };
+$('allMute').onclick = () => flipAll('mute'); $('allSolo').onclick = () => flipAll('solo');
+$('export').onclick = () => exportWavs();
+$('import').onclick = () => $('file').click();
+$('file').onchange = () => { const f = $('file').files[0]; $('file').value = ''; if (f) importZip(f); };
+$('add').onclick = () => $('addFile').click();
+$('addFile').onchange = () => { const f = [...$('addFile').files]; $('addFile').value = ''; addFiles(f); };
+let dropT; const dropOff = () => { clearTimeout(dropT); $('trk').classList.remove('drop'); };
+addEventListener('dragover', e => { if (!e.dataTransfer?.types.includes('Files')) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; clearTimeout(dropT); $('trk').classList.add('drop'); dropT = setTimeout(dropOff, 400); });
+addEventListener('drop', e => { const f = [...(e.dataTransfer?.files || [])]; if (!f.length) return; e.preventDefault(); dropOff(); const z = f.find(x => /\.zip$/i.test(x.name)); z ? importZip(z) : addFiles(f); });
+let sure; $('del').onclick = async () => {
+  if (!sure) { $('del').textContent = 'Really delete?'; sure = setTimeout(() => { sure = 0; $('del').textContent = 'Delete song'; }, 3000); return; }
+  clearTimeout(sure); sure = 0; $('del').textContent = 'Delete song'; clearTimeout(saveT); saveT = 0;
+  const s = song; for (const t of s.tracks) await idb('audio', 'readwrite', o => o.delete(t.id)).catch(storeFail);
+  await idb('songs', 'readwrite', o => o.delete(s.id)).catch(storeFail);
+  const rest = (await listSongs()).filter(x => x.id !== s.id); await openSong(rest[0] || fresh()); say('Song deleted.');
+};
+// Clicked buttons never take focus, so Space always plays or stops after a click.
+document.addEventListener('mousedown', e => { if (e.target.closest?.('button')) { e.preventDefault(); document.activeElement?.blur(); } });
+document.addEventListener('keydown', e => {
+  const a = document.activeElement, typing = a?.matches('input:not([type=range]),select');
+  if (typing) { if (e.key === 'Escape' && a.matches('.nm')) a.value = a.defaultValue; if (e.key === 'Enter' || e.key === 'Escape') a.blur(); return; }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (!busy()) e.shiftKey ? step(future, past) : step(past, future); return; }
+  if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) { if (e.code === 'Space' && e.repeat) e.preventDefault(); return; }
+  const dig = /^Digit([1-9])$/.exec(e.code);
+  if (e.code === 'KeyT' || (e.code === 'Space' && tapT)) { e.preventDefault(); tap(e.timeStamp); }
+  else if (e.code === 'Space') { if (a?.matches('button:focus-visible')) return; e.preventDefault(); play(); }
+  else if (e.code === 'KeyR') record(); else if (e.code === 'KeyP') play(); else if (e.code === 'KeyC') $('click').click();
+  else if (e.code === 'KeyM') flipAll('mute'); else if (e.code === 'KeyS') flipAll('solo');
+  else if (e.key === 'Delete' || e.key === 'Backspace') { if (pick) { e.preventDefault(); cutPick(); } }
+  else if (e.key === 'Escape') { if (pick && !st.take) unpick(); else post({ t: 'discard' }); }
+  else if (dig) { const t = song.tracks[dig[1] - 1]; if (t) { const k = e.shiftKey ? 'solo' : 'mute'; flip(t, k); } }
+});
+addEventListener('pagehide', () => { if (saveT) flush(); });
+
+(async () => {
+  song = fresh(); $('name').value = song.name; $('chan').replaceChildren(new Option('Turn on input first')); render(); requestAnimationFrame(frame);
+  say('Turn on your input, then press R to start a loop and again to close it.');
+  $('store').textContent = 'Songs are saved in this browser on this computer only. Export gives you a zip of WAVs that you can also import back here.';
+  try { const all = await idb('songs', 'readonly', o => o.getAll()), s = all.find(s => s.id === ls.get('song')) || all.sort((a, b) => b.updated - a.updated)[0]; if (s) await openSong(s); else listSongs(); } catch (e) { storeFail(e); }
+})();
+}
+</script></body></html>
