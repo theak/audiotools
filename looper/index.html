@@ -806,7 +806,8 @@ let sure; $('del').onclick = async () => {
 document.addEventListener('mousedown', e => { if (e.target.closest?.('button')) { e.preventDefault(); document.activeElement?.blur(); } });
 document.addEventListener('keydown', e => {
   const a = document.activeElement, typing = a?.matches('input:not([type=range]),select');
-  if (typing) { if (e.key === 'Escape' && a.matches('.nm')) a.value = a.defaultValue; if (e.key === 'Enter' || e.key === 'Escape') a.blur(); return; }
+  // Space on the song picker plays the song just picked, rather than opening the list again.
+  if (typing && !(a.id === 'songs' && e.code === 'Space')) { if (e.key === 'Escape' && a.matches('.nm')) a.value = a.defaultValue; if (e.key === 'Enter' || e.key === 'Escape') a.blur(); return; }
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (!busy()) e.shiftKey ? step(future, past) : step(past, future); return; }
   if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) { if (e.code === 'Space' && e.repeat) e.preventDefault(); return; }
   const dig = /^Digit([1-9])$/.exec(e.code);
