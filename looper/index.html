@@ -45,7 +45,7 @@ section{padding-block:26px}h2{font-size:22px;font-stretch:110%;font-weight:800;m
 .t .ms{display:flex;gap:6px}.t .ms button{width:46px;padding:0}
 .t .mute[aria-pressed=true]{--b:var(--rec);--f:#fff}.t .solo[aria-pressed=true]{--b:var(--stage);--f:var(--on)}
 .t small{color:var(--mute);font-size:13px;display:block}.t .nm{border:0;border-bottom:2px dashed var(--line);border-radius:0;padding:0;min-height:36px;font-weight:600;background:none;text-overflow:ellipsis}.t .nm:hover,.t .nm:focus{border-bottom:2px solid var(--ink)}.nmr{display:flex;align-items:center;gap:4px}.nmr button{border:0;padding:0;flex:0 0 36px}.nmr svg{width:16px;height:16px;display:block;margin:auto}
-.wv{position:relative;user-select:none;-webkit-user-select:none}.wv canvas{cursor:crosshair;touch-action:pan-y}.sel{position:absolute;inset-block:0;pointer-events:none;background:color-mix(in srgb,var(--stage) 45%,transparent);border-inline:2px solid var(--ink)}
+.wv{position:relative;user-select:none;-webkit-user-select:none}.wv canvas{cursor:crosshair;touch-action:pan-y}.sel{position:absolute;inset-block:0;pointer-events:none;background:color-mix(in srgb,var(--stage) 45%,transparent);border-inline:2px solid var(--ink)}.ph{position:absolute;inset-block:-3px;width:3px;margin-left:-1.5px;border-radius:2px;background:var(--ink);box-shadow:0 0 0 2px var(--bg);pointer-events:none}.ph.r{background:var(--rec)}.t.off .ph{opacity:.35}
 .selbar{position:absolute;top:calc(100% + 4px);z-index:2;display:flex;gap:6px;padding:6px;background:var(--bg);border:2px solid var(--ink);border-radius:10px}.selbar button{white-space:nowrap}.selbar .cut{background:var(--rec);border-color:var(--rec);color:#fff}
 #trk.drop{outline:4px dashed var(--stage);outline-offset:-10px}.t small select{min-height:32px;padding:0 4px;font-size:13px;margin-top:4px}
 .th{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}.th h2{margin:0 auto 0 0}.th button{min-width:112px}#allMute.on{background:var(--rec);border-color:var(--rec);color:#fff}#allSolo.on{background:var(--stage);border-color:var(--stage);color:var(--on)}
@@ -687,10 +687,11 @@ function wave(c, p, color) {
   const mx = Math.max(.05, ...p); for (let i = 0; i < BINS; i++) { const a = Math.max(1, p[i] / mx * h); g.fillRect(i * w / BINS, (h - a) / 2, Math.max(.8, w / BINS - .4), a); }
 }
 const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+let heads = [];
 const lanes = new ResizeObserver(es => { for (const e of es) e.target.draw?.(); });
 function render() {
   const anyReps = song.tracks.some(t => reps(t) > 1);
-  lanes.disconnect();
+  lanes.disconnect(); heads = [];
   $('tracks').replaceChildren(...song.tracks.map((t, i) => {
     if (!peaks.has(t.id)) peaks.set(t.id, peaksOf(heard(t), song.len));
     const tog = (k, L) => { const b = el('button', { className: k, textContent: L, title: k === 'mute' ? 'Mute' : 'Solo', onclick() { flip(t, k); document.querySelectorAll('.t')[i]?.querySelector('.' + k).focus({ focusVisible: false }); } }); b.setAttribute('aria-pressed', t[k]); b.setAttribute('aria-label', (k === 'mute' ? 'Mute ' : 'Solo ') + t.name); return b; };
@@ -700,8 +701,8 @@ function render() {
     const pen = el('button', { title: 'Rename track', ariaLabel: 'Rename ' + t.name, onclick() { nm.focus(); } });
     pen.innerHTML = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M2 14l1-4 8-8 3 3-8 8z"/></svg>';
     const nud = el('input', { type: 'number', step: 1, min: -200, max: 200, value: t.nudge, onchange() { t.nudge = Math.max(-200, Math.min(200, +this.value || 0)); this.value = t.nudge; sendMix(); save(); } });
-    const n = reps(t), cells = Array.from({ length: n }, (_, k) => plays(t, k)), per = song.bars / n, wv = el('div', { className: 'wv' }, cv), lane = el('div', { className: 'lane' }, wv);
-    selectable(cv, wv, t); if (pick?.done && pick.id === t.id) showPick(wv);
+    const n = reps(t), cells = Array.from({ length: n }, (_, k) => plays(t, k)), per = song.bars / n, ph = el('div', { className: 'ph', hidden: true }), wv = el('div', { className: 'wv' }, cv, ph), lane = el('div', { className: 'lane' }, wv);
+    heads.push([ph, t]); selectable(cv, wv, t); if (pick?.done && pick.id === t.id) showPick(wv);
     if (n > 1) lane.append(el('div', { className: 'reps' }, ...cells.map((v, k) => {
       const name = per % 1 ? String(k + 1) : per === 1 ? String(k + 1) : `${k * per + 1}–${(k + 1) * per}`, b = el('button', { className: 'x', textContent: name, title: (per % 1 ? 'Repeat ' : per === 1 ? 'Bar ' : 'Bars ') + name + (v ? ': plays' : ': rests'), onclick() { setReps(t, cells.map((c, j) => j === k ? !c : c)); } });
       b.setAttribute('aria-pressed', v); b.setAttribute('aria-label', `${t.name}, ${b.title}`); return b;
@@ -734,8 +735,16 @@ function bars(g, p, rad, H, color, alpha, turn = 0) {
   g.stroke(); g.globalAlpha = 1;
 }
 let geo, lastS;
+// The lanes show each take before its nudge, so each playhead is shifted back by it to stay on what is sounding.
+function moveHeads() {
+  const n = song.len, pos = st.n - st.t0, on = st.playing && n && pos >= 0, rec = !!st.take && st.n >= st.take.start;
+  for (const [e, t] of heads) {
+    e.hidden = !on; if (!on) continue;
+    e.style.left = ((pos - Math.round(t.nudge * SR / 1000)) % n + n) % n / n * 100 + '%'; e.classList.toggle('r', rec);
+  }
+}
 function frame() {
-  requestAnimationFrame(frame);
+  requestAnimationFrame(frame); moveHeads();
   const c = $('ring'), S = c.clientWidth, r = devicePixelRatio || 1; if (!S) return;
   if (dirty || S !== lastS) { geo = ringBase(S, r); lastS = S; dirty = false; } else if (!st.playing && !st.take) return;
   if (c.width !== S * r) c.width = c.height = S * r;
