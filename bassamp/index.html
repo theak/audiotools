@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Bass amp</title>
+<meta name="claude:search" content="A bass amp simulator that runs in the browser. Plug a bass into an audio interface and play through a preamp, tone controls, speaker cabinet voicings and pedals: compressor, octave down, envelope filter, overdrive, distortion, fuzz and chorus. Has presets, a tuner, a test riff and a round-trip latency test. Surf green page with an amp head, pedalboard and a speaker cabinet whose cones move with the sound.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%238fd3c1'/%3E%3Ccircle cx='16' cy='16' r='11' fill='%2314211f'/%3E%3Cpath stroke='%23fff' stroke-width='3' stroke-linecap='round' d='M16 7v6'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap">
+<style>
+:root{color-scheme:light;--surf:#8fd3c1;--ink:#14211f;--cream:#f7f1e1;--tolex:#1c2523;--line:#c9c2ae;--hot:#d8321c}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;color-scheme:light;background:var(--surf);color:var(--ink);font:16px/1.45 Archivo,system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border:2px solid currentColor;background:none;border-radius:8px;padding:0 14px;font-weight:600}
+button:disabled,select:disabled{opacity:.45;cursor:default}
+button[aria-pressed=true]{background:var(--ink);color:var(--cream);border-color:var(--ink)}
+select,input{min-height:44px;border:2px solid var(--ink);border-radius:8px;background:var(--cream);padding:0 10px;width:100%}
+:focus-visible{outline:3px solid #1747c9;outline-offset:2px}
+.wrap{max-width:1240px;margin:auto;padding:0 20px}
+h1{font-size:clamp(30px,4vw,44px);font-stretch:118%;font-weight:800;line-height:1.05;margin:0}
+h2{font-size:20px;font-stretch:112%;font-weight:800;margin:0 0 12px}
+header .wrap{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;padding-block:20px 14px}
+header p{margin:0;flex:1 1 260px;font-weight:500;min-height:2.9em;display:flex;align-items:center}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#power{min-width:150px;min-height:56px;background:var(--hot);border-color:var(--hot);color:#fff;font-size:19px;font-weight:800}
+#power.on{background:var(--ink);border-color:var(--ink)}
+#mute[aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:#fff}
+#rig{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:16px;align-items:stretch}
+.head{grid-column:1/-1;background:var(--tolex);border-radius:18px;padding:14px}
+.panel{background:var(--cream);border-radius:8px;padding:16px 18px;display:flex;flex-wrap:wrap;gap:16px 10px;justify-content:space-between;align-items:flex-start}
+.knob{flex:0 1 84px;text-align:center;font-weight:600;font-size:14px;line-height:1.25}
+.dial{display:block;width:60px;height:60px;margin:0 auto 6px;border-radius:50%;background:var(--ink);position:relative;touch-action:none;cursor:ns-resize;transform:rotate(var(--a));box-shadow:0 0 0 4px var(--ring,#d8d0ba)}
+.dial::after{content:"";position:absolute;left:50%;top:5px;width:4px;height:20px;margin-left:-2px;border-radius:2px;background:var(--mark,#fff)}
+.knob output{display:block;font-weight:500;font-variant-numeric:tabular-nums}
+.sw{display:grid;gap:8px}
+.meters{color:var(--cream);display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px;padding:12px 6px 0;font-size:14px;font-weight:600}
+.meter{height:10px;border-radius:4px;background:#3a4744;overflow:hidden;margin-top:6px}.meter i{display:block;height:100%;transform:scaleX(0);transform-origin:left;background:var(--surf)}.meter.hot i{background:#ff5a3c}
+#tune{font-variant-numeric:tabular-nums;font-size:20px;line-height:1.3;font-weight:800;display:block}
+.board{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.pedal{grid-column:span 2;background:var(--c);color:var(--k,var(--ink));border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:14px;--ring:rgb(255 255 255/.4)}
+.pedal.wide{grid-column:span 4}
+.pedal .ks{display:flex;gap:6px;justify-content:space-around;flex:1}
+.pedal .dial{width:48px;height:48px}.pedal .dial::after{height:16px}
+.pedal h3{margin:0;font-size:19px;font-stretch:112%;font-weight:800;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.led{width:12px;height:12px;border-radius:50%;background:rgb(0 0 0/.35);margin-left:auto}.pedal.on .led{background:#ff2d12;box-shadow:0 0 0 3px #fff}
+.foot{border-radius:10px;background:rgb(255 255 255/.28)}
+.pedal .foot[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.voices{display:flex;gap:6px;margin-left:auto}.voices+.led{margin-left:4px}.voices button{font-size:14px;padding:0 10px}
+.cab{background:var(--tolex);border-radius:18px;padding:14px;color:var(--cream);display:flex;flex-direction:column;gap:12px}
+#cones{flex:1;min-height:300px;border-radius:8px;background:repeating-linear-gradient(45deg,#2b3835 0 3px,#33423e 3px 6px);display:grid;place-items:center;place-content:center;gap:10px;padding:12px}
+.cone{border-radius:50%;aspect-ratio:1;width:var(--s);background:radial-gradient(circle closest-side,#0c1211 0 21%,#56645f 22% 24%,#1b2422 25% 66%,#0c1211 67% 74%,#73827c 75% 79%,#121a18 80%)}
+#cones p{margin:0;font-weight:600;text-align:center}
+.cabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.cabs button{padding:0}.cabs [aria-pressed=true]{background:var(--surf);color:var(--ink);border-color:var(--surf)}
+#presets{padding-block:4px 16px}
+.set{background:var(--cream);margin-top:28px;padding-block:28px 36px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:24px 32px;align-items:start}
+.f{display:block;font-size:14px;font-weight:600;margin-bottom:12px}.f select{margin-top:4px}
+.hint{font-size:14px;margin:8px 0 0;max-width:60ch}
+#lat{font-size:42px;font-weight:800;font-stretch:112%;line-height:1.05;margin:0;font-variant-numeric:tabular-nums}
+#latSay{margin:6px 0 12px;font-weight:500}
+kbd{font:600 14px Archivo,sans-serif;border:2px solid var(--line);border-radius:5px;padding:1px 7px}
+.keys{display:flex;flex-wrap:wrap;gap:10px 20px;font-size:14px;margin:28px 0 0}
+@media(max-width:960px){#rig{grid-template-columns:minmax(0,1fr)}.panel{justify-content:space-around}#cones{min-height:260px}}
+@media(max-width:620px){.pedal,.pedal.wide{grid-column:1/-1}.meters{grid-template-columns:1fr 1fr}.meters div:last-child{grid-column:1/-1;grid-row:1}.voices{margin-left:0;order:3;width:100%}.voices button{flex:1}.led,.voices+.led{margin-left:auto}.wrap{padding-inline:14px}.knob{flex-basis:76px}}
+</style></head><body>
+<header><div class="wrap"><h1>Bass amp</h1>
+<p id="say" role="status">Plug in your bass and press Power on. Use headphones or an interface, because a mic near speakers will howl.</p>
+<div class="row"><button id="riff" aria-pressed="false">Play test riff</button><button id="mute" aria-pressed="false">Mute</button><button id="power">Power on</button></div></div></header>
+<main>
+<div class="wrap">
+<div class="row" id="presets" role="group" aria-label="Presets"></div>
+<div id="rig">
+<section class="head" aria-label="Amp"><div class="panel" id="panel"></div>
+<div class="meters"><div>Input<div class="meter" id="mi"><i></i></div></div><div><span id="outName">Output</span><div class="meter" id="mo"><i></i></div></div><div>Tuner<span id="tune">–</span></div></div></section>
+<section class="board" id="board" aria-label="Pedals"></section>
+<section class="cab" aria-label="Speaker cabinet"><div id="cones" aria-hidden="true"></div><div class="cabs" id="cabs" role="group" aria-label="Cabinet"></div></section>
+</div></div>
+<section class="set"><div class="wrap"><div class="grid">
+<div><h2>Input and output</h2>
+<label class="f">Input<select id="dev" disabled><option>Power on to choose</option></select></label>
+<label class="f">Channel<select id="chan"><option value="0">Input 1</option><option value="1">Input 2</option><option value="2">Inputs 1 + 2</option></select></label>
+<label class="f" id="outRow">Output<select id="out" disabled><option value="">System default</option></select></label></div>
+<div><h2>Latency</h2><p id="lat">–</p><p id="latSay">Power on to see an estimate.</p><button id="measure" disabled>Measure it</button>
+<p class="hint">Plays five short chirps and times how long they take to come back. Hold a headphone to the mic, or run a cable from an output to the input you are using. Turn the volume down first.</p></div>
+<div><h2>If it feels slow</h2><p class="hint" style="font-size:16px;margin:0">Use Chrome with wired headphones, since Bluetooth alone adds 100 ms or more. Use the same interface for input and output, set both to the same sample rate, and turn off direct monitoring so you hear only the amp.</p></div>
+</div>
+<p class="keys"><span><kbd>1</kbd>–<kbd>5</kbd> pedals on or off</span><span><kbd>M</kbd> mute</span><span>Drag a knob up or down, with <kbd>Shift</kbd> for fine moves</span><span>Double-click a knob to reset it</span></p>
+</div></section>
+</main>
+<script>
+{
+const $ = i => document.getElementById(i), md = navigator.mediaDevices;
+const ls = { get(k, d) { try { return JSON.parse(localStorage.getItem('amp:' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('amp:' + k, JSON.stringify(v)); } catch {} } };
+const say = t => { $('say').textContent = t; };
+
+// ---- controls. Names match the engine's.
+const ten = v => v.toFixed(1), db = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + ' dB';
+const K = (label, def, fmt = ten, min = 0, max = 10) => ({ label, def, fmt, min, max });
+const KNOBS = {
+  trim: K('Input', 0, db, -12, 24), gate: K('Gate', 0, v => v < .06 ? 'Off' : ten(v)), gain: K('Gain', 3),
+  bass: K('Bass', 0, db, -15, 15), mid: K('Mid', 0, db, -15, 15), midF: K('Mid freq', 5, v => { const h = 200 * 15 ** (v / 10); return h < 1000 ? Math.round(h / 10) * 10 + ' Hz' : (h / 1000).toFixed(1) + ' kHz'; }), treble: K('Treble', 0, db, -15, 15),
+  master: K('Master', 5),
+  squeeze: K('Squeeze', 4), attack: K('Attack', 4), compLevel: K('Level', 5),
+  sub: K('Octave', 6), octDry: K('Dry', 8),
+  sens: K('Sens', 5), peak: K('Peak', 5), decay: K('Decay', 4),
+  drive: K('Drive', 5), tone: K('Tone', 5), blend: K('Blend', 6), drvLevel: K('Level', 5),
+  rate: K('Rate', 3), depth: K('Depth', 5), choMix: K('Mix', 5)
+};
+const PEDALS = [
+  { id: 'comp', name: 'Compressor', c: '#5fa8e8', k: ['squeeze', 'attack', 'compLevel'] },
+  { id: 'oct', name: 'Octave down', c: '#c9a06a', k: ['sub', 'octDry'] },
+  { id: 'filt', name: 'Envelope filter', c: '#ffc928', k: ['sens', 'peak', 'decay'] },
+  { id: 'drv', name: 'Drive', c: '#f4793b', k: ['drive', 'tone', 'blend', 'drvLevel'], wide: 1 },
+  { id: 'cho', name: 'Chorus', c: '#f3a6bd', k: ['rate', 'depth', 'choMix'] }
+];
+const VOICES = { tube: 'Overdrive', dist: 'Distortion', fuzz: 'Fuzz' };
+const CABS = { '1x15': [1, 1], '4x10': [4, 2], '8x10': [8, 2], di: [0, 1] };
+const cabName = c => c === 'di' ? 'DI' : c.replace('x', '×');
+const DEF = Object.fromEntries(Object.entries(KNOBS).map(([k, v]) => [k, v.def]));
+Object.assign(DEF, { comp: 0, oct: 0, filt: 0, drv: 0, cho: 0, deep: 0, bright: 0 });
+const KEEP = ['trim', 'gate', 'master']; // these belong to your bass and room, so presets leave them alone
+const PRESETS = {
+  Clean: { p: { comp: 1, squeeze: 3 } },
+  Motown: { cab: '1x15', p: { gain: 4.5, comp: 1, squeeze: 4.5, bass: 3, mid: 1.5, midF: 3, treble: -9 } },
+  Slap: { p: { gain: 2, comp: 1, squeeze: 6, attack: 6, bass: 4, mid: -5, midF: 5, treble: 5, bright: 1 } },
+  'Rock grit': { cab: '8x10', voice: 'tube', p: { gain: 6, comp: 1, squeeze: 4, drv: 1, drive: 4.5, tone: 6, blend: 6, mid: 3, midF: 5.5 } },
+  'Metal pick': { cab: '8x10', voice: 'dist', p: { gain: 4, comp: 1, squeeze: 7, attack: 2, drv: 1, drive: 5.5, tone: 7.5, blend: 5, mid: -2, midF: 3, treble: 3, bass: 2 } },
+  Fuzz: { voice: 'fuzz', p: { drv: 1, drive: 6, tone: 5.5, blend: 7.5, bass: 2 } },
+  Funk: { p: { comp: 1, squeeze: 5, filt: 1, sens: 5.5, peak: 6.5, decay: 4, gain: 3 } },
+  Dub: { cab: '1x15', p: { gain: 3, comp: 1, squeeze: 5, bass: 8, mid: -4, midF: 6, treble: -15, deep: 1 } },
+  'Synth bass': { voice: 'fuzz', p: { comp: 1, squeeze: 7, oct: 1, sub: 7, octDry: 6, filt: 1, sens: 6, peak: 7, decay: 6, drv: 1, drive: 3, tone: 6, blend: 5 } },
+  Chorused: { p: { comp: 1, squeeze: 5, cho: 1, rate: 3, depth: 6, choMix: 7, mid: 2, midF: 6, treble: 3 } }
+};
+const saved = ls.get('state', {}), S = { voice: 'tube', cab: '4x10', chan: 0, preset: 'Clean', dev: '', out: '', ...saved, p: { ...DEF, ...(saved.p || PRESETS.Clean.p) } };
+let mine = ls.get('presets', {}), mute = false;
+
+let ctx, node, stream, srcNode, an, buf, engineP, riffBuf, riffOn = false, saveT;
+const post = m => node?.port.postMessage(m);
+const save = () => { clearTimeout(saveT); saveT = setTimeout(() => ls.set('state', S), 200); };
+const send = () => { post({ t: 'set', p: { ...S.p, mute: +mute }, voice: S.voice, cab: S.cab, chan: S.chan }); save(); };
+function change(k, v) { S.p[k] = v; S.preset = ''; send(); draw(); }
+
+const knob = k => `<div class="knob"><span class="dial" id="k-${k}" data-k="${k}" role="slider" tabindex="0" aria-label="${KNOBS[k].label}" aria-valuemin="${KNOBS[k].min}" aria-valuemax="${KNOBS[k].max}"></span>${KNOBS[k].label}<output id="o-${k}"></output></div>`;
+$('panel').innerHTML = ['trim', 'gate', 'gain', 'bass', 'mid', 'midF', 'treble'].map(knob).join('') + '<div class="sw"><button data-t="deep">Deep</button><button data-t="bright">Bright</button></div>' + knob('master');
+$('board').innerHTML = PEDALS.map(d => `<div class="pedal${d.wide ? ' wide' : ''}" id="p-${d.id}" style="--c:${d.c}"><h3>${d.name}${d.id === 'drv' ? '<span class="voices" role="group" aria-label="Drive type">' + Object.entries(VOICES).map(([v, n]) => `<button data-v="${v}">${n}</button>`).join('') + '</span>' : ''}<span class="led"></span></h3><div class="ks">${d.k.map(knob).join('')}</div><button class="foot" data-t="${d.id}" aria-label="${d.name}"></button></div>`).join('');
+$('cabs').innerHTML = Object.keys(CABS).map(c => `<button data-c="${c}">${cabName(c)}</button>`).join('');
+
+function draw() {
+  for (const k in KNOBS) {
+    const d = KNOBS[k], v = S.p[k], e = $('k-' + k);
+    e.style.setProperty('--a', -135 + 270 * (v - d.min) / (d.max - d.min) + 'deg');
+    e.setAttribute('aria-valuenow', +v.toFixed(2)); e.setAttribute('aria-valuetext', d.fmt(v)); $('o-' + k).textContent = d.fmt(v);
+  }
+  document.querySelectorAll('[data-t]').forEach(b => { const on = !!S.p[b.dataset.t]; b.setAttribute('aria-pressed', on); if (b.classList.contains('foot')) { b.textContent = on ? 'On' : 'Off'; b.closest('.pedal').classList.toggle('on', on); } });
+  document.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.voice));
+  document.querySelectorAll('[data-c]').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === S.cab));
+  document.querySelectorAll('[data-p]').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === S.preset));
+  if ($('del')) $('del').hidden = !Object.hasOwn(mine, S.preset);
+  $('mute').setAttribute('aria-pressed', mute); $('mute').textContent = mute ? 'Muted' : 'Mute';
+  if ($('cones').dataset.cab !== S.cab) {
+    const [n, cols] = CABS[S.cab]; $('cones').dataset.cab = S.cab;
+    $('cones').style.gridTemplateColumns = `repeat(${cols},auto)`;
+    $('cones').style.setProperty('--s', n === 1 ? 'min(260px,62vw)' : n === 4 ? 'min(136px,36vw)' : '84px');
+    $('cones').innerHTML = n ? '<div class="cone"></div>'.repeat(n) : '<p>Straight out,<br>no cabinet</p>';
+  }
+}
+
+// ---- presets
+function drawPresets() {
+  const box = $('presets'); box.replaceChildren();
+  for (const n of [...Object.keys(PRESETS), ...Object.keys(mine)]) { const b = document.createElement('button'); b.dataset.p = n; b.textContent = n; box.append(b); }
+  box.insertAdjacentHTML('beforeend', '<button id="saveAs" style="border-style:dashed">Save preset</button><button id="del" hidden>Delete preset</button><form id="nameForm" class="row" hidden><input id="pname" aria-label="Preset name" placeholder="Preset name" maxlength="24" autocomplete="off" style="width:170px"><button>Save</button></form>');
+  draw();
+}
+$('presets').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.p) {
+    const n = b.dataset.p, d = Object.hasOwn(mine, n) ? mine[n] : PRESETS[n], keep = Object.fromEntries(KEEP.map(k => [k, S.p[k]]));
+    S.p = { ...DEF, ...d.p, ...keep }; S.voice = d.voice || 'tube'; S.cab = d.cab || '4x10'; S.preset = n; send(); draw();
+  } else if (b.id === 'saveAs') { $('nameForm').hidden = false; b.hidden = true; $('pname').focus(); }
+  else if (b.id === 'del') { delete mine[S.preset]; S.preset = ''; ls.set('presets', mine); save(); drawPresets(); }
+});
+$('presets').addEventListener('submit', e => {
+  e.preventDefault(); const n = $('pname').value.trim(); if (!n) return;
+  if (Object.hasOwn(PRESETS, n)) return say(`${n} is a built-in preset. Pick another name.`);
+  mine = { ...mine, [n]: { p: { ...S.p }, voice: S.voice, cab: S.cab } }; ls.set('presets', mine); S.preset = n; save(); drawPresets(); say(`Saved ${n}.`);
+});
+
+// ---- knobs and switches
+let drag = null;
+const setKnob = (k, v) => { const d = KNOBS[k]; v = Math.max(d.min, Math.min(d.max, v)); if (Math.abs(v) < 1e-9) v = 0; if (v !== S.p[k]) change(k, v); };
+document.addEventListener('pointerdown', e => { const el = e.target.closest?.('.dial'); if (!el || e.button) return; el.setPointerCapture(e.pointerId); drag = { k: el.dataset.k, y: e.clientY, x: e.clientX }; });
+document.addEventListener('pointermove', e => {
+  if (!drag) return; const d = KNOBS[drag.k], by = (drag.y - e.clientY + e.clientX - drag.x) / (e.shiftKey ? 900 : 180) * (d.max - d.min);
+  drag.y = e.clientY; drag.x = e.clientX; setKnob(drag.k, S.p[drag.k] + by);
+});
+for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, () => { drag = null; });
+document.addEventListener('dblclick', e => { const el = e.target.closest?.('.dial'); if (el) setKnob(el.dataset.k, KNOBS[el.dataset.k].def); });
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('button'); if (!b) return; const { t, v, c } = b.dataset;
+  if (t) change(t, S.p[t] ? 0 : 1);
+  if (v) { S.voice = v; S.preset = ''; send(); draw(); }
+  if (c) { S.cab = c; S.preset = ''; send(); draw(); }
+});
+document.addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const el = e.target.closest?.('.dial');
+  if (el) {
+    const d = KNOBS[el.dataset.k], u = (d.max - d.min) / 100, m = { ArrowUp: u, ArrowRight: u, ArrowDown: -u, ArrowLeft: -u, PageUp: u * 10, PageDown: -u * 10, Home: -1e3, End: 1e3 }[e.key];
+    if (m) { e.preventDefault(); return setKnob(el.dataset.k, S.p[el.dataset.k] + m); }
+  }
+  if (e.target.matches?.('input,select') || e.repeat) return;
+  if (e.key >= '1' && e.key <= '5') { const id = PEDALS[e.key - 1].id; change(id, S.p[id] ? 0 : 1); }
+  if (e.key.toLowerCase() === 'm') setMute(!mute);
+});
+function setMute(v) { mute = v; send(); draw(); }
+$('mute').onclick = () => setMute(!mute);
+
+// ---- audio
+function engine() {
+  return engineP ??= (async () => {
+    ctx = new AudioContext({ latencyHint: 0 }); // the device's own sample rate, so nothing is resampled on the way out
+    try { await ctx.audioWorklet.addModule('engine.js'); }
+    catch { const s = await (await fetch('engine.js')).text(); await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([s], { type: 'text/javascript' }))); }
+    node = new AudioWorkletNode(ctx, 'amp', { numberOfOutputs: 2, outputChannelCount: [2, 1], channelCount: 2, channelCountMode: 'explicit', channelInterpretation: 'discrete' });
+    node.port.onmessage = e => on[e.data.t](e.data);
+    node.onprocessorerror = () => say('The audio engine stopped. Reload the page to start it again.');
+    an = new AnalyserNode(ctx, { fftSize: 8192 }); buf = new Float32Array(8192);
+    node.connect(ctx.destination, 0); node.connect(an, 1);
+    send(); setInterval(tuneTick, 120);
+  })().catch(e => { engineP = null; ctx?.close(); ctx = node = null; throw e; });
+}
+// Asking for zero latency makes Chrome open the input with its smallest buffer.
+const want = id => ({ audio: { ...(id && { deviceId: { exact: id } }), echoCancellation: false, noiseSuppression: false, autoGainControl: false, latency: { ideal: 0 }, channelCount: { ideal: 2 } } });
+const SPEAKY = /built-?in|macbook|imac|internal|iphone|ipad|webcam|camera|facetime|realtek|array/i, BLUE = /airpods|bluetooth|buds|beats|wh-|wf-|bose/i;
+async function openInput(id) {
+  let s = await md.getUserMedia(want(id)), devs = await md.enumerateDevices();
+  const ins = devs.filter(d => d.kind === 'audioinput');
+  if (!id && S.dev) {
+    const w = ins.find(d => d.label === S.dev);
+    if (w && w.label !== s.getAudioTracks()[0].label) { s.getTracks().forEach(t => t.stop()); s = await md.getUserMedia(want(w.deviceId)); }
+  }
+  closeInput(); stream = s;
+  const tr = s.getAudioTracks()[0], set = tr.getSettings(); S.dev = tr.label;
+  srcNode = ctx.createMediaStreamSource(s); srcNode.connect(node);
+  $('dev').replaceChildren(...ins.map(d => new Option(d.label || 'Input', d.deviceId, false, d.deviceId === set.deviceId))); $('dev').disabled = false;
+  const mono = (set.channelCount || 1) < 2; [...$('chan').options].forEach((o, i) => { o.disabled = mono && i > 0; }); if (mono) S.chan = 0; $('chan').value = S.chan;
+  tr.onended = () => { closeInput(); say('The input was disconnected. Plug it back in and press Power on.'); ui(); };
+  await outputs(devs);
+  const mic = SPEAKY.test(tr.label) || BLUE.test(tr.label);
+  mute = mic; send(); draw();
+  say(mic ? `Muted, because ${tr.label} can howl through speakers. Put headphones on or pick your interface below, then unmute.` : BLUE.test($('out').selectedOptions[0]?.text || '') ? 'You are live, but Bluetooth output adds a long delay. Use wired headphones.' : `You are live through ${tr.label}. If the input bar goes red, turn down the gain on your interface.`);
+}
+async function outputs(devs) {
+  if (!ctx.setSinkId) { $('outRow').hidden = true; return; }
+  const list = devs.filter(d => d.kind === 'audiooutput' && d.deviceId !== 'default' && d.deviceId !== 'communications' && d.label);
+  const w = list.find(d => d.label === S.out);
+  if (w && ctx.sinkId !== w.deviceId) await ctx.setSinkId(w.deviceId).catch(() => {});
+  $('out').replaceChildren(new Option('System default', ''), ...list.map(d => new Option(d.label, d.deviceId, false, d.deviceId === ctx.sinkId))); $('out').disabled = !list.length;
+}
+function closeInput() { srcNode?.disconnect(); srcNode = null; stream?.getTracks().forEach(t => { t.onended = null; t.stop(); }); stream = null; }
+const why = e => e.name === 'NotAllowedError' ? 'The browser did not allow the microphone. If you just allowed it, press Power on again. Otherwise open this page in Chrome.' : e.name === 'NotFoundError' ? 'No audio input was found. Connect your interface and press Power on.' : 'That input could not be opened: ' + e.message;
+async function rest() { if (!stream && !riffOn && ctx) { await ctx.suspend(); meter({ in: 0, out: 0, gr: 1 }); $('tune').textContent = '–'; } }
+
+$('power').onclick = async () => {
+  if (stream) { closeInput(); await rest(); say('Off. Press Power on to play.'); return ui(); }
+  $('power').disabled = true;
+  try { await engine(); await ctx.resume(); if (riffOn) setRiff(false); await openInput(''); setTimeout(ui, 1200); }
+  catch (e) { say(why(e)); await rest(); }
+  $('power').disabled = false; ui();
+};
+$('dev').onchange = async e => { try { await openInput(e.target.value); } catch (err) { say(why(err)); } ui(); };
+$('chan').onchange = e => { S.chan = +e.target.value; send(); };
+$('out').onchange = async e => {
+  try { await ctx.setSinkId(e.target.value); S.out = e.target.value ? e.target.selectedOptions[0].text : ''; save(); }
+  catch { say('This page could not switch the output. Change it in your system sound settings instead.'); [...e.target.options].forEach(o => { o.selected = o.value === ctx.sinkId; }); }
+  setTimeout(ui, 600);
+};
+if (md) md.addEventListener?.('devicechange', async () => { if (!stream) return; const devs = await md.enumerateDevices(), cur = stream?.getAudioTracks()[0].getSettings().deviceId; $('dev').replaceChildren(...devs.filter(d => d.kind === 'audioinput').map(d => new Option(d.label || 'Input', d.deviceId, false, d.deviceId === cur))); outputs(devs); });
+
+// A plucked string for trying sounds without a bass connected.
+function makeRiff(sr) {
+  const st = 60 / 98 / 4, notes = [[0, 28, 3], [3, 28, 1], [4, 40, 1.5], [6, 38, 2], [8, 35, 2], [10, 33, 1], [11, 34, 1], [12, 35, 3], [16, 28, 3], [19, 28, 1], [20, 31, 2], [22, 33, 2], [24, 35, 2], [26, 38, 2], [28, 40, 1.5], [30, 35, 1], [31, 31, 1]];
+  const out = new Float32Array(Math.round(st * 32 * sr)); let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 1073741823.5 - 1;
+  for (const [at, m, len] of notes) {
+    const per = sr / (440 * 2 ** ((m - 69) / 12)) - .5, N = Math.floor(per), fr = per - N, line = new Float32Array(N + 2), from = Math.round(at * st * sr), dur = Math.round(len * st * sr * .94);
+    let lp = 0, avg = 0; const ex = new Float32Array(N); for (let i = 0; i < N; i++) { lp += (rnd() - lp) * .22; ex[i] = lp; avg += lp / N; }
+    let top = 0; for (let i = 0; i < N; i++) { line[i] = ex[i] - avg - .7 * (ex[(i + N - (N >> 3)) % N] - avg); top = Math.max(top, Math.abs(line[i])); } for (let i = 0; i < N; i++) line[i] *= .42 / top;
+    const L = N + 2; let w = N, prev = 0;
+    for (let i = 0; i < dur; i++) {
+      const a = line[(w - N + L) % L], b = line[(w - N - 1 + 2 * L) % L], v = a + (b - a) * fr, y = .998 * (v + prev) / 2; prev = v; line[w] = y; w = (w + 1) % L;
+      out[from + i] += y * Math.min(1, i / 60, (dur - i) / 500);
+    }
+  }
+  return out;
+}
+function setRiff(v) { riffOn = v; post({ t: 'source', buf: v ? riffBuf : null }); $('riff').setAttribute('aria-pressed', v); $('riff').textContent = v ? 'Stop test riff' : 'Play test riff'; }
+$('riff').onclick = async () => {
+  try {
+    await engine(); await ctx.resume(); riffBuf ??= makeRiff(ctx.sampleRate); setRiff(!riffOn);
+    if (riffOn) { if (!stream) { mute = false; send(); draw(); } say(mute ? 'The amp is muted. Unmute to hear the riff.' : 'Playing a test riff through the amp. Turn knobs and try presets.'); }
+    else { await rest(); say(stream ? 'Back to your bass.' : 'Press Power on to play your own bass.'); }
+  } catch (e) { say('Audio could not start: ' + e.message); }
+  ui();
+};
+
+// ---- meters, tuner, latency
+const lvl = (e, p, hot) => { e.firstChild.style.transform = `scaleX(${Math.max(0, Math.min(1, (20 * Math.log10(p + 1e-6) + 60) / 60))})`; e.classList.toggle('hot', !!hot); };
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+function meter(d) {
+  lvl($('mi'), d.in, d.in > .95); lvl($('mo'), d.out, d.limited);
+  $('outName').textContent = d.limited ? 'Output, limiting' : d.gr < .98 ? `Output, compressing ${Math.round(-20 * Math.log10(d.gr))} dB` : 'Output';
+  if (!still.matches) for (const c of $('cones').children) c.style.transform = `scale(${1 + Math.min(.05, d.out * .07)})`;
+}
+const on = { meter, measured };
+let work = null, cm = null;
+function detectPitch(buf, sampleRate) {
+  const f = Math.max(1, Math.round(sampleRate / 12000)), n = Math.floor(buf.length / f), rate = sampleRate / f;
+  if (!work || work.length !== n) { work = new Float32Array(n); cm = new Float32Array(n); }
+  let mean = 0;
+  for (let i = 0; i < n; i++) { let s = 0; for (let k = 0; k < f; k++) s += buf[i * f + k]; work[i] = s / f; mean += work[i]; }
+  mean /= n; for (let i = 0; i < n; i++) work[i] -= mean;
+  const tauMax = Math.min(Math.floor(rate / 27), (n >> 1) - 1), tauMin = Math.max(2, Math.floor(rate / 1300)), W = n - tauMax;
+  let run = 0; cm[0] = 1;
+  for (let tau = 1; tau <= tauMax; tau++) {
+    let s = 0;
+    for (let j = 0; j < W; j++) { const d = work[j] - work[j + tau]; s += d * d; }
+    run += s; cm[tau] = run > 0 ? s * tau / run : 1;
+  }
+  let best = -1;
+  for (let tau = tauMin; tau < tauMax; tau++) {
+    if (cm[tau] < 0.12) { while (tau + 1 < tauMax && cm[tau + 1] < cm[tau]) tau++; best = tau; break; }
+  }
+  if (best < 0) {
+    let m = tauMin; for (let tau = tauMin; tau < tauMax; tau++) if (cm[tau] < cm[m]) m = tau;
+    if (cm[m] > 0.3) return null; best = m;
+  }
+  // A strong overtone can make half or a third of the true period look good enough.
+  // Move to the longer period when it fits clearly better.
+  const depth = t => { const a = cm[t - 1], b = cm[t], c = cm[t + 1], q = a - 2 * b + c; return Math.max(0, q > 0 ? b - (a - c) * (a - c) / (8 * q) : b); };
+  const first = best, firstDepth = depth(first);
+  let bestDepth = firstDepth * 0.35;
+  if (firstDepth > 0.02) for (const k of [2, 3]) {
+    let m = k * first - k;
+    for (let t = m; t <= k * first + k && t < tauMax; t++) if (cm[t] < cm[m]) m = t;
+    if (m + 1 < tauMax && depth(m) < bestDepth) { best = m; bestDepth = depth(m); }
+  }
+  const a = cm[best - 1], b = cm[best], c = cm[best + 1], den = a - 2 * b + c;
+  const shift = den ? Math.max(-1, Math.min(1, 0.5 * (a - c) / den)) : 0;
+  return rate / (best + shift);
+}
+const NOTES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+let heard = 0;
+function tuneTick() {
+  if (ctx.state !== 'running') return;
+  an.getFloatTimeDomainData(buf); let s = 0; for (let i = 6144; i < 8192; i++) s += buf[i] * buf[i];
+  const f = Math.sqrt(s / 2048) > .004 ? detectPitch(buf, ctx.sampleRate) : null;
+  if (!f) { if (performance.now() - heard > 900) $('tune').textContent = '–'; return; }
+  heard = performance.now(); const m = 69 + 12 * Math.log2(f / 440), n = Math.round(m), c = Math.round((m - n) * 100);
+  $('tune').textContent = `${NOTES[n % 12]}${Math.floor(n / 12) - 1}  ${Math.abs(c) <= 3 ? 'in tune' : Math.abs(c) + (c < 0 ? ' flat' : ' sharp')}`;
+}
+let measuredMs = null, measuredFor = '';
+const route = () => S.dev + '|' + (ctx?.sinkId || '');
+function ui() {
+  $('power').textContent = stream ? 'Power off' : 'Power on'; $('power').classList.toggle('on', !!stream);
+  $('measure').disabled = !stream || busy;
+  if (!stream) { $('lat').textContent = '–'; $('latSay').textContent = 'Power on to see an estimate.'; return; }
+  const set = stream.getAudioTracks()[0].getSettings(), real = measuredMs != null && measuredFor === route();
+  const ms = real ? measuredMs : ((ctx.outputLatency || ctx.baseLatency || 0) + (set.latency || .003)) * 1000;
+  $('lat').textContent = (real ? '' : '~') + ms.toFixed(real ? 1 : 0) + ' ms';
+  const rates = set.sampleRate && set.sampleRate !== ctx.sampleRate ? ` Input runs at ${set.sampleRate / 1000} kHz and output at ${ctx.sampleRate / 1000} kHz; matching them can help.` : '';
+  $('latSay').textContent = (real ? 'Measured, bass to ears. ' : 'Reported by the browser, often too low. ') + (ms < 12 ? 'Should feel immediate.' : ms < 22 ? 'Playable, with a slight lag.' : ms < 35 ? 'You will notice this on fast parts.' : 'Too slow to play tightly.') + rates;
+}
+let busy = false;
+$('measure').onclick = () => { if (riffOn) setRiff(false); busy = true; ui(); say('Listening for the chirps.'); post({ t: 'measure' }); };
+function measured(d) {
+  busy = false; const N = d.tpl.length, W = d.gap - N, lags = [];
+  for (let k = 0; k < 5; k++) {
+    const base = d.first + k * d.gap; let best = 0, at = 0, sum = 0;
+    for (let x = 0; x < W; x++) { let s = 0; for (let i = 0; i < N; i++) s += d.buf[base + x + i] * d.tpl[i]; s = Math.abs(s); sum += s; if (s > best) { best = s; at = x; } }
+    if (best > 8 * sum / W && best > .002) lags.push(at);
+  }
+  lags.sort((a, b) => a - b); const mid = lags[lags.length >> 1], good = lags.filter(x => Math.abs(x - mid) < 48);
+  if (good.length < 3) say('The chirps did not come back clearly. Move the headphone closer to the mic, or turn it up a little, and try again.');
+  else { measuredMs = mid / ctx.sampleRate * 1000; measuredFor = route(); say(`Round trip measured at ${measuredMs.toFixed(1)} ms.`); }
+  ui();
+}
+addEventListener('pagehide', () => { ls.set('state', S); closeInput(); });
+$('chan').value = S.chan; drawPresets(); ui();
+if (!md?.getUserMedia) say('This browser cannot give the page a microphone, but the test riff still works.');
+}
+</script></body></html>

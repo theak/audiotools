@@ -1,10 +1,11 @@
 # Audio tools
 
-The source of [audio.aks.zone](https://audio.aks.zone): a landing page and three audio tools that run entirely in the browser.
+The source of [audio.aks.zone](https://audio.aks.zone): a landing page and four audio tools that run entirely in the browser.
 
 | Path | What it is |
 | --- | --- |
 | [`/looper`](https://audio.aks.zone/looper/) | Loop recorder for song ideas, with overdubs and WAV export |
+| [`/bassamp`](https://audio.aks.zone/bassamp/) | Bass amp with cabinets, pedals, presets and a latency test |
 | [`/practicer`](https://audio.aks.zone/practicer/) | Loops and slows down sections of YouTube videos, and records you playing along |
 | [`/tuner`](https://audio.aks.zone/tuner/) | Guitar and bass tuner |
 
