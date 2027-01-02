@@ -125,7 +125,7 @@ select{font:inherit;color:inherit;min-height:44px;border-radius:8px;border:1px s
     <div><label for="end">End</label><div class="step"><button data-n="end,-.1" aria-label="End 0.1 seconds earlier">−</button><input id="end" autocomplete="off"><button data-n="end,.1" aria-label="End 0.1 seconds later">+</button></div><button class="now" id="setB">Set to current time</button><button class="now" id="prevB" aria-label="Preview the last 2 seconds of the loop, then the first 2"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.2v11.6L13.5 8z"/></svg>Preview end</button></div>
     <div><label for="speed">Speed</label><div class="step"><button data-s="-5" aria-label="Slower">−</button><input id="speed" inputmode="decimal" autocomplete="off"><button data-s="5" aria-label="Faster">+</button></div><input type="range" id="slide" min="25" max="200" step="5" aria-label="Speed slider"><div class="vol"><button id="mute" aria-label="Mute" aria-pressed="false"></button><input type="range" id="vol" min="0" max="100" step="1" aria-label="Volume"><span id="volNum"></span></div></div>
   </div>
-  <div id="keys"><span><kbd>Space</kbd> play / pause</span><span><kbd>Enter</kbd> back to loop start</span><span><kbd>R</kbd> record</span><span><kbd>L</kbd> loop on / off</span><span><kbd>[</kbd> <kbd>]</kbd> set start / end</span><span><kbd>,</kbd> <kbd>.</kbd> preview start / end</span><span><kbd>−</kbd> <kbd>+</kbd> speed</span><span><kbd>M</kbd> mute</span></div>
+  <div id="keys"><span><kbd>Space</kbd> play / pause</span><span><kbd>←</kbd> <kbd>→</kbd> back / forward 2 seconds</span><span><kbd>Enter</kbd> back to loop start</span><span><kbd>R</kbd> record</span><span><kbd>L</kbd> loop on / off</span><span><kbd>[</kbd> <kbd>]</kbd> set start / end</span><span><kbd>,</kbd> <kbd>.</kbd> preview start / end</span><span><kbd>−</kbd> <kbd>+</kbd> speed</span><span><kbd>M</kbd> mute</span></div>
   <div id="recorder">
     <div class="rhead"><h2>Record</h2><button id="recBtn">Record</button></div>
     <p id="recMsg" role="status">Records along with the loop from its start. Pressed while the loop plays, it starts at the top of the next loop.</p>
@@ -246,6 +246,11 @@ const state = () => ready ? player.getPlayerState() : -1;
 const playing = () => state() === 1 || state() === 3;
 const now = () => ready ? player.getCurrentTime() || 0 : 0;
 function seek(t) { seekAt = performance.now(); seekTarget = t; resetMap(); player.seekTo(t, true); }
+// After a seek YouTube briefly reports the old time. True until the reported time is one playback could have reached since.
+function settling(t = now()) {
+  const dt = (performance.now() - seekAt) / 1000;
+  return dt < .8 && (t < seekTarget - .5 || t > seekTarget + dt * rateNow() + .5);
+}
 function setRate() {
   if (!ready) return;
   player.setPlaybackRate(cur.pct / 100);
@@ -271,6 +276,18 @@ function toStart() {
   if (!ready || !cur.video) return;
   stopRecording(true); stopPreview();
   holdUntil = performance.now() + 1500; jump = false; player.pauseVideo(); seek(cur.start);
+}
+// Left / right arrows: move by d seconds, staying inside the loop when it is on. Playing keeps playing, paused stays paused.
+function nudge(d) {
+  if (!ready || !cur.video) return;
+  const held = performance.now() < holdUntil, end = endT() || Infinity;
+  const lo = looping ? cur.start : 0, hi = Math.max(lo, (looping ? end : duration || Infinity) - .1);
+  let t = settling() ? seekTarget : now();   // quick presses add up
+  if (looping && (t < lo - .5 || t > end + .5)) t = lo;   // outside the loop, where Play would start from its beginning
+  stopPreview(); stopRecording(true); jump = false;
+  // Seeking a video that has not started yet, or has ended, would play it.
+  if (held || (!playing() && state() !== 2)) { holdUntil = performance.now() + 1500; player.pauseVideo(); }
+  seek(clamp(t + d, lo, hi));
 }
 function restart() {
   holdUntil = 0;
@@ -620,12 +637,11 @@ setInterval(() => {
   const d = player.getDuration() || 0;
   if (d && d !== duration && player.getVideoData?.().video_id === cur.video) { duration = d; if (cur.end > d) cur.end = null; draw(); }
   const t = now();
-  // After a seek YouTube briefly reports the old time, so wait for it to catch up.
-  const settling = performance.now() - seekAt < 800 && Math.abs(t - seekTarget) > .5;
-  if (preview) { if (state() === 1 && !settling && t >= preview.stopAt) stepPreview(); }
-  else if (looping && state() === 1 && !settling && !jump && endT() && (t >= endT() || t < cur.start - .5)) { onWrap(t >= endT()); seek(cur.start); }
-  recTick(t, state() === 1 && !settling && !jump);
-  if (!settling) { $('head').style.left = pos(t) + '%'; $('clock').textContent = `${fmt(t)} of ${fmt(duration)}`; }
+  const wait = settling(t);
+  if (preview) { if (state() === 1 && !wait && t >= preview.stopAt) stepPreview(); }
+  else if (looping && state() === 1 && !wait && !jump && endT() && (t >= endT() || t < cur.start - .5)) { onWrap(t >= endT()); seek(cur.start); }
+  recTick(t, state() === 1 && !wait && !jump);
+  if (!wait) { $('head').style.left = pos(t) + '%'; $('clock').textContent = `${fmt(t)} of ${fmt(duration)}`; }
 }, 25);
 
 // Drawing
@@ -799,10 +815,20 @@ addEventListener('keydown', e => {
   if (typing(e) || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) { if (e.target.matches('input')) e.target.blur(); toggle(); } return; }
   if (e.target.matches('input:not([type=range]), select')) return;
+  const dir = {ArrowLeft: -2, ArrowRight: 2}[e.key];
+  if (dir) {
+    // A focused slider or loop handle keeps its own arrow keys.
+    if (e.shiftKey || e.target.matches('input[type=range], [role=slider]')) return;
+    e.preventDefault();
+    if (e.repeat && performance.now() - seekAt < 200) return;   // holding the key moves about 5 steps a second
+    return nudge(dir);
+  }
   const f = {r: recordPress, enter: toStart, l: setLoop, '[': () => mark('start'), ']': () => mark('end'), ',': () => startPreview('start'), '.': () => startPreview('end'), '-': () => setSpeed(cur.pct - 5), m: toggleMute, '=': () => setSpeed(cur.pct + 5), '+': () => setSpeed(cur.pct + 5)}[e.key.toLowerCase()];
   if (f) { e.preventDefault(); f(); }
 }, true);
 addEventListener('keyup', e => { if (e.code === 'Space' && !typing(e)) e.preventDefault(); }, true);
+// After dragging a slider or loop handle with the mouse, give the arrow keys back to the video.
+addEventListener('pointerup', e => { const a = document.activeElement; if (a?.matches('input[type=range], [role=slider]')) setTimeout(() => a.blur()); });
 // Clicking the video moves keyboard focus into YouTube's frame; take it back so Space keeps working.
 addEventListener('blur', () => setTimeout(() => { if (document.activeElement?.tagName === 'IFRAME') { document.activeElement.blur(); window.focus(); } }, 150));
 
