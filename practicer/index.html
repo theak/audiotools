@@ -64,6 +64,9 @@ kbd{font:inherit;font-size:14px;font-weight:600;border:1px solid var(--line);bor
 #recorder{margin-top:30px;padding-top:20px;border-top:1px solid var(--line)}
 .rhead{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .rhead h2{margin:0 auto 0 0}
+.boost{position:relative;display:flex;width:200px}.boost input{margin:0;position:relative}
+.boost::before{content:"";position:absolute;left:calc(50% - 1px);top:50%;width:2px;height:22px;margin-top:-11px;border-radius:1px;background:var(--soft)}
+#recNum{width:3.2em;text-align:right;font-variant-numeric:tabular-nums;color:var(--soft);font-size:15px}#recNum.over{color:var(--red);font-weight:700}
 #recBtn{background:var(--red);color:var(--on);min-width:170px;font-size:17px}
 #recBtn::before{content:"";display:inline-block;width:11px;height:11px;border-radius:50%;background:currentColor;margin-right:9px;vertical-align:0}
 #recBtn.live{background:var(--ink);color:var(--bg);animation:pulse 1.2s ease-in-out infinite}
@@ -136,7 +139,7 @@ select{font:inherit;color:inherit;min-height:44px;border-radius:8px;border:1px s
       <div><label aria-hidden="true">&nbsp;</label><button id="inOn" style="width:100%">Turn on input</button></div>
     </div>
     <p class="hint">Use headphones so the video is not recorded too. If takes sound late against the video, raise Timing adjust; if early, lower it. Recordings are kept in this browser only.</p>
-    <div class="rhead" style="margin-top:22px"><h2>Tracks</h2><label for="recLevel" class="hint" style="margin:0">Recordings volume</label><input type="range" id="recLevel" min="0" max="150" step="1" style="width:160px;margin:0"></div>
+    <div class="rhead" style="margin-top:22px"><h2>Tracks</h2><label for="recLevel" class="hint" style="margin:0">Recordings volume</label><span class="boost"><input type="range" id="recLevel" min="0" max="200" step="1" title="Past the 100% mark, recordings are boosted and a limiter keeps them from clipping"></span><span id="recNum"></span></div>
     <div id="tracks"></div>
   </div>
 </section>
@@ -373,7 +376,26 @@ const CAP_JS = `class Cap extends AudioWorkletProcessor {
     return true;
   }
 }
-registerProcessor('cap', Cap);`;
+registerProcessor('cap', Cap);
+// Limiter: holds peaks at the ceiling. It looks 2 ms ahead so the gain is already down when a peak arrives.
+class Lim extends AudioWorkletProcessor {
+  constructor() { super(); const n = this.n = Math.round(sampleRate * .002); this.d = [new Float32Array(n), new Float32Array(n)]; this.need = new Float32Array(n).fill(1); this.g = new Float32Array(n).fill(1); this.i = 0; this.env = 1; this.rel = 1 - Math.exp(-1 / (sampleRate * .12)); }
+  process([inp], [out]) {
+    const n = this.n, {d, need, g} = this;
+    for (let k = 0; k < out[0].length; k++) {
+      const i = this.i; let pk = 0;
+      for (let c = 0; c < 2; c++) { const v = inp[c]?.[k] || 0; d[c][i] = v; pk = Math.max(pk, Math.abs(v)); }
+      need[i] = pk > .98 ? .98 / pk : 1;
+      let lo = 1; for (let j = 0; j < n; j++) if (need[j] < lo) lo = need[j];
+      this.env = Math.min(lo, this.env + (1 - this.env) * this.rel); g[i] = this.env;
+      let sum = 0; for (let j = 0; j < n; j++) sum += g[j];
+      const o = this.i = (i + 1) % n;   // the oldest sample
+      for (let c = 0; c < 2; c++) out[c][k] = d[c][o] * sum / n;
+    }
+    return true;
+  }
+}
+registerProcessor('lim', Lim);`;
 let ac = null, cap = null, mic = null, micSrc = null, micCh = 1, master = null, capturing = false, chunks = [];
 const gains = new Map(), srcs = new Map();
 async function audio() {
@@ -386,7 +408,8 @@ async function audio() {
       if (e.data.t === 'pk') { const db = 20 * Math.log10(e.data.v + 1e-6), m = $('meter'); m.firstChild.style.transform = `scaleX(${clamp((db + 60) / 60, 0, 1)})`; m.classList.toggle('hot', e.data.v > .97); }
       else if (capturing) chunks.push(e.data);
     };
-    master = ac.createGain(); master.gain.value = recPrefs.level / 100; master.connect(ac.destination);
+    master = ac.createGain(); master.gain.value = recPrefs.level / 100; 
+    master.connect(new AudioWorkletNode(ac, 'lim', {channelCount: 2, channelCountMode: 'explicit', outputChannelCount: [2]})).connect(ac.destination);
     for (const tk of takes) if (sound.has(tk.id)) makeBuf(tk);
   }
   if (ac.state !== 'running') await ac.resume();
@@ -553,7 +576,9 @@ function recDraw() {
   $('dev').disabled = $('chan').disabled = !mic || m !== 'off';
   $('meter').hidden = !mic;
   if (document.activeElement !== $('adjust')) $('adjust').value = recPrefs.adjust;
-  $('recLevel').value = recPrefs.level;
+  const lv = recPrefs.level, over = lv > 100;
+  $('recLevel').value = over ? 100 + (lv - 100) / 3 : lv; $('recLevel').ariaValueText = lv + '%' + (over ? ', boosted' : '');
+  $('recNum').textContent = lv + '%'; $('recNum').classList.toggle('over', over);
 }
 let takesKey = '';
 async function renderTakes() {
@@ -839,7 +864,14 @@ $('inOn').onclick = () => mic ? closeInput() : openInput().catch(e => recSay(mic
 $('dev').onchange = () => openInput($('dev').value).catch(e => recSay(micError(e)));
 $('chan').onchange = () => { recPrefs.chan = $('chan').value; saveRecPrefs(); };
 $('adjust').onchange = () => { recPrefs.adjust = clamp(Math.round(+$('adjust').value || 0), -300, 300); saveRecPrefs(); recDraw(); };
-$('recLevel').oninput = e => { recPrefs.level = +e.target.value; saveRecPrefs(); if (master) master.gain.value = recPrefs.level / 100; };
+// The slider's left half is 0 to 100%, its right half 100 to 400%. Dragging sticks at 100% in the middle; arrow keys don't.
+let recDrag = false;
+$('recLevel').addEventListener('pointerdown', () => { recDrag = true; });
+for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => { recDrag = false; });
+$('recLevel').oninput = e => {
+  let v = +e.target.value; if (recDrag && Math.abs(v - 100) <= 10) v = 100;
+  recPrefs.level = v > 100 ? 100 + (v - 100) * 3 : v; recDraw(); saveRecPrefs(); if (master) master.gain.value = recPrefs.level / 100;
+};
 for (const id of ['adjust']) $(id).addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
 try { takes = (await idb('takes', 'readonly', o => o.getAll())) || []; } catch (e) { console.error(e); }
 draw(); list();
